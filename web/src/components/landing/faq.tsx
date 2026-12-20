@@ -32,7 +32,7 @@ export function Faq() {
   const reduce = useReducedMotion();
 
   return (
-    <section id="faq" className="scroll-mt-20 px-5 py-24">
+    <section id="faq" className="scroll-mt-20 px-5 py-16 sm:py-20">
       <div className="mx-auto max-w-3xl">
         <h2 className="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">Questions</h2>
         <ul className="mt-10 divide-y divide-border border-y border-border">

@@ -35,7 +35,7 @@ export function Paths() {
   const p = paths[active];
 
   return (
-    <section id="paths" className="scroll-mt-20 px-5 py-24">
+    <section id="paths" className="scroll-mt-20 px-5 py-16 sm:py-20">
       <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2 lg:gap-12">
         <div>
           <h2 className="text-4xl font-extrabold tracking-[-0.03em] lg:text-5xl">

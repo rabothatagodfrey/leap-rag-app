@@ -4,7 +4,7 @@ import { Ink, InkHeadline } from "@/components/ink-headline";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden px-5 pb-24 pt-20 sm:pt-28">
+    <section className="relative overflow-hidden px-5 pb-16 pt-20 sm:pb-20 sm:pt-28">
       {/* soft background blobs */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -top-24 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,#e4e9ff,transparent)]" />

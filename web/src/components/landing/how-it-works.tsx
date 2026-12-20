@@ -169,6 +169,8 @@ function AppWindow({ children, className }: { children: ReactNode; className?: s
 
 /* ---------- Desktop: pinned tour ---------- */
 
+const STICK_TOP = 96; // matches top-24, just under the nav
+
 function StepLine({ progress, index }: { progress: MotionValue<number>; index: number }) {
   // How much of this step's segment is filled, 0 to 1
   const fill = useTransform(progress, (v) => Math.min(1, Math.max(0, v * steps.length - index)));
@@ -185,7 +187,7 @@ function PinnedTour() {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [ring, setRing] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: [`start ${STICK_TOP}px`, "end end"] });
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
     setActive(Math.min(steps.length - 1, Math.max(0, Math.floor(v * steps.length))));
@@ -218,9 +220,10 @@ function PinnedTour() {
   const goTo = (i: number) => {
     const el = sectionRef.current;
     if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const span = el.offsetHeight - window.innerHeight;
-    const target = top + (span * (i + 0.5)) / steps.length;
+    // Progress runs from "top of the tour at STICK_TOP" to "bottom of the tour at the bottom of the screen"
+    const start = el.getBoundingClientRect().top + window.scrollY - STICK_TOP;
+    const span = el.offsetHeight - window.innerHeight + STICK_TOP;
+    const target = start + (span * (i + 0.5)) / steps.length;
     if (reduce) {
       window.scrollTo({ top: target, behavior: "instant" });
       return;
@@ -237,8 +240,9 @@ function PinnedTour() {
   const Screen = screens[active];
 
   return (
-    <div ref={sectionRef} className="relative h-[300vh] [overflow-anchor:none]">
-      <div className="sticky top-0 flex h-screen items-center">
+    <div ref={sectionRef} className="relative h-[230vh] [overflow-anchor:none]">
+      {/* Sticks just under the nav at its natural height, so there is no empty band above or below it */}
+      <div className="sticky top-24">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[0.9fr_1.1fr] items-center gap-16 px-5">
           <div>
             <p className="text-[15px] font-medium text-muted-foreground">How it works</p>
@@ -351,7 +355,7 @@ function StackedTour() {
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 py-24 md:py-0">
+    <section id="how-it-works" className="scroll-mt-20 py-16 sm:py-20">
       <div className="md:hidden">
         <StackedTour />
       </div>

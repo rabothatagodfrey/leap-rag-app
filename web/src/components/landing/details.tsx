@@ -54,7 +54,7 @@ function EventRow({ icon: Icon, tone, title, label, body }: (typeof events)[numb
 
 export function Details() {
   return (
-    <section className="px-5 py-24">
+    <section className="px-5 py-16 sm:py-20">
       <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div className="min-w-0">
           <p className="text-[15px] font-medium text-muted-foreground">Leap, working for you</p>

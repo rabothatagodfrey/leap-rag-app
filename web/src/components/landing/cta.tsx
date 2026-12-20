@@ -3,7 +3,7 @@ import { LogoMark } from "@/components/logo";
 
 export function Cta() {
   return (
-    <section className="px-5 pb-24">
+    <section className="px-5 pb-20 pt-4">
       <div className="mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-primary px-6 py-16 text-center text-primary-foreground sm:py-20">
         <LogoMark className="mx-auto size-14 [&_rect]:fill-white/15" />
         <h2 className="mx-auto mt-6 max-w-2xl text-4xl font-black tracking-[-0.03em] sm:text-6xl">
