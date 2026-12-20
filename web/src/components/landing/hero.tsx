@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { MatchDemo } from "./match-demo";
+import { Ink, InkHeadline } from "@/components/ink-headline";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden px-5 pb-24 pt-14 sm:pt-20">
+    <section className="relative overflow-hidden px-5 pb-24 pt-20 sm:pt-28">
       {/* soft background blobs */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -top-24 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,#e4e9ff,transparent)]" />
@@ -11,13 +12,14 @@ export function Hero() {
       </div>
 
       <div className="mx-auto max-w-3xl text-center">
-        <h1 className="text-[44px] font-black leading-[1.02] tracking-[-0.035em] sm:text-7xl">
-          Know if you&apos;ll get the job before you apply.
-        </h1>
+        <InkHeadline className="text-[44px] font-black leading-[1.08] tracking-[-0.035em] sm:text-7xl">
+          See if you <Ink mark="circle">fit</Ink> the role{" "}
+          <Ink mark="underline">before you apply</Ink>.
+        </InkHeadline>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          Add your CV and a job link. Leap checks every requirement, shows you
-          what&apos;s missing, and helps you close the gap or prepare for the
-          interview.
+          Add your CV and a job link. Leap checks every requirement against
+          your experience, shows what&apos;s missing, and helps you close the
+          gap or get ready for the interview.
         </p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link

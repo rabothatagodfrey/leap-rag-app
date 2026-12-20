@@ -9,7 +9,7 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "Leap: know if you'll get the job",
+  title: "Leap: see if you fit the role",
   description:
     "Check your CV against any job post. See where you match, close your gaps with a study plan, or prepare for the interview.",
 };
