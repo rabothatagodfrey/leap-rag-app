@@ -276,7 +276,7 @@ function PinnedTour() {
           </div>
 
           <AppWindow>
-            <div ref={bodyRef} className="relative h-[400px] overflow-hidden p-6">
+            <div ref={bodyRef} className="relative h-[350px] overflow-hidden p-6">
               <AnimatePresence initial={false} mode="popLayout">
                 <motion.div
                   key={active}
