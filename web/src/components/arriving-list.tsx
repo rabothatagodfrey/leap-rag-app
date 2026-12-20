@@ -86,7 +86,7 @@ export function ArrivingList({
               layout: { duration, ease: GLIDE },
               default: { duration, ease: SPRING },
             }}
-            className="relative rounded-3xl"
+            className="relative rounded-2xl"
           >
             {e.fresh && i === 0 && (
               <motion.span
@@ -94,7 +94,7 @@ export function ArrivingList({
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 0 }}
                 transition={{ duration: 1.2, delay: duration, ease: "easeOut" }}
-                className="pointer-events-none absolute inset-0 rounded-3xl ring-2 ring-primary/60"
+                className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-primary/50"
               />
             )}
             {items[e.index]}

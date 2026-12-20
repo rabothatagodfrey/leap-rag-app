@@ -1,26 +1,52 @@
+import {
+  BadgeCheck,
+  FileSearch,
+  GraduationCap,
+  type LucideIcon,
+  MessagesSquare,
+  PenLine,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
 import { ArrivingList } from "@/components/arriving-list";
+import { cn } from "@/lib/utils";
 
-const details = [
-  { emoji: "🗂️", tint: "bg-[#eef1ff]", title: "Every role in one place", body: "Your past checks are saved, so you can compare jobs and come back any time." },
-  { emoji: "📈", tint: "bg-[#e6f7ef]", title: "Watch your score grow", body: "Mark gaps as learning or done and see how close you are to each role." },
-  { emoji: "✍️", tint: "bg-[#fff4de]", title: "Honest resume tips", body: "Better wording for experience you really have. Leap never invents skills." },
-  { emoji: "🇿🇦", tint: "bg-[#e6f7ef]", title: "Made for South Africa", body: "Understands NQF levels, learnerships and local job boards." },
-  { emoji: "🔒", tint: "bg-[#ffecea]", title: "Your resume stays yours", body: "Never sold or used to train AI. Delete everything with one click." },
-  { emoji: "⚡", tint: "bg-[#fff4de]", title: "Answers in about a minute", body: "No forms to fill in. Upload, paste, done." },
+type Tone = "plain" | "soft" | "solid";
+
+const events: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  label: string;
+  body: string;
+}[] = [
+  { icon: FileSearch, tone: "plain", title: "Job checked", label: "History", body: "Junior Data Analyst at Bluegum Retail saved with a 74% fit" },
+  { icon: TrendingUp, tone: "solid", title: "Fit score went up", label: "Progress", body: "74% to 86% after you finished Python with pandas" },
+  { icon: PenLine, tone: "soft", title: "Resume tip", label: "Resume", body: "Say you built the sales dashboard used by 12 stores" },
+  { icon: GraduationCap, tone: "plain", title: "Qualification matched", label: "NQF", body: "Your diploma (NQF 6) meets the 'relevant diploma' requirement" },
+  { icon: MessagesSquare, tone: "soft", title: "Interview prep ready", label: "Interview", body: "8 likely questions for Bluegum Retail, answered from your experience" },
+  { icon: BadgeCheck, tone: "plain", title: "Gap closed", label: "Study plan", body: "AWS Cloud Practitioner marked as done" },
+  { icon: ShieldCheck, tone: "plain", title: "Your data, your call", label: "Privacy", body: "Old resume deleted. Nothing is used to train AI" },
 ];
 
-function DetailCard({ emoji, tint, title, body }: (typeof details)[number]) {
+const toneClass: Record<Tone, string> = {
+  plain: "bg-cloud text-foreground",
+  soft: "bg-accent text-accent-foreground",
+  solid: "bg-gradient-to-b from-[#5b74ff] to-primary text-white shadow-[0_6px_14px_-6px_var(--primary)]",
+};
+
+function EventRow({ icon: Icon, tone, title, label, body }: (typeof events)[number]) {
   return (
-    <div className="flex items-center gap-4 rounded-3xl border border-border bg-white p-4 pr-6 shadow-[0_8px_24px_-16px_rgba(27,29,36,0.25)] sm:p-5">
-      <span
-        aria-hidden
-        className={`flex size-14 shrink-0 items-center justify-center rounded-2xl text-[28px] ${tint}`}
-      >
-        {emoji}
+    <div className="flex items-center gap-3.5 rounded-2xl border border-border bg-white px-4 py-3.5 shadow-[0_10px_30px_-18px_rgba(27,29,36,0.35)]">
+      <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", toneClass[tone])}>
+        <Icon className="size-[18px]" strokeWidth={2} />
       </span>
-      <div className="min-w-0">
-        <h3 className="text-lg font-bold leading-snug">{title}</h3>
-        <p className="mt-0.5 leading-relaxed text-muted-foreground">{body}</p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="truncate text-[15px] font-bold">{title}</h3>
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+        </div>
+        <p className="truncate text-sm text-muted-foreground">{body}</p>
       </div>
     </div>
   );
@@ -29,24 +55,21 @@ function DetailCard({ emoji, tint, title, body }: (typeof details)[number]) {
 export function Details() {
   return (
     <section className="px-5 py-24">
-      <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div>
-          <h2 className="max-w-md text-4xl font-extrabold tracking-[-0.03em] lg:text-5xl">
+          <p className="text-[15px] font-medium text-muted-foreground">Leap, working for you</p>
+          <h2 className="mt-3 max-w-md text-4xl font-extrabold tracking-[-0.03em] lg:text-5xl">
             Details that make it easier.
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
             The small things that save you time on every application, and keep
-            your information safe.
+            your information safe. Point at the list to hold it still.
           </p>
         </div>
-        {/* Fixed height so the page doesn't shift as cards of different heights arrive */}
-        <div className="h-[470px] overflow-hidden rounded-[36px] bg-cloud p-3 sm:h-[450px] sm:p-5">
-          <div className="h-full [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
-            <ArrivingList
-              items={details.map((d) => <DetailCard key={d.title} {...d} />)}
-              visible={5}
-            />
-          </div>
+
+        {/* Fixed height so the page doesn't shift while items arrive */}
+        <div className="h-[360px] [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] pt-6">
+          <ArrivingList items={events.map((e) => <EventRow key={e.title} {...e} />)} visible={5} interval={1.8} />
         </div>
       </div>
     </section>
