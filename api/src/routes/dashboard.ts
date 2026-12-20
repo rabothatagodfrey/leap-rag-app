@@ -66,7 +66,7 @@ dashboardRoutes.get("/", async (c) => {
       gapsOpen: gapRows.filter((g) => g.status !== "done").length,
       resumes: resumeRows.length,
     },
-    recent: checks.slice(0, 6),
+    jobs: checks.slice(0, 200),
     skills: skillList,
   });
 });

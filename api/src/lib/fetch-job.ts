@@ -100,7 +100,7 @@ export function workdayJsonUrl(url: URL) {
 async function fetchWorkday(url: URL) {
   const api = workdayJsonUrl(url);
   if (!api) return null;
-  const res = await fetch(api, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  const res = await fetch(api, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   if (!res?.ok) return null;
   const data = (await res.json().catch(() => null)) as {
     jobPostingInfo?: { title?: string; jobDescription?: string; location?: string };
