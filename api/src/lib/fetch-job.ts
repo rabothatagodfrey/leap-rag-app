@@ -58,10 +58,72 @@ function tidy(text: string) {
 }
 
 /** Fetches a job post and returns its readable text. */
+
+/** Job data many sites embed for Google Jobs (schema.org JobPosting), even when the page itself loads with JavaScript. */
+export function jobFromJsonLd(document: Document) {
+  for (const script of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
+    let data: unknown;
+    try {
+      data = JSON.parse(script.textContent ?? "");
+    } catch {
+      continue;
+    }
+    const items: unknown[] = Array.isArray(data) ? data : [data];
+    for (const item of items.flatMap((i) => ((i as { "@graph"?: unknown[] })?.["@graph"] ?? [i]))) {
+      const job = item as { "@type"?: string | string[]; title?: string; description?: string; hiringOrganization?: { name?: string } };
+      const types = Array.isArray(job?.["@type"]) ? job["@type"] : [job?.["@type"]];
+      if (types.includes("JobPosting") && job.description) {
+        const text = tidy(htmlToText(job.description));
+        const company = job.hiringOrganization?.name;
+        return { title: [job.title, company].filter(Boolean).join(", "), text: [job.title, company, "", text].filter((x) => x !== undefined).join("\n") };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Workday career sites (used by many large companies) load jobs with JavaScript,
+ * but serve the same job as JSON. Page:  https://<co>.wd3.myworkdayjobs.com/<locale?>/<site>/job/<path>
+ * JSON: https://<co>.wd3.myworkdayjobs.com/wday/cxs/<co>/<site>/job/<path>
+ */
+export function workdayJsonUrl(url: URL) {
+  if (!url.hostname.endsWith(".myworkdayjobs.com")) return null;
+  const tenant = url.hostname.split(".")[0];
+  const parts = url.pathname.split("/").filter(Boolean);
+  const jobAt = parts.indexOf("job");
+  if (jobAt < 1) return null;
+  const site = parts[jobAt - 1];
+  return new URL(`/wday/cxs/${tenant}/${site}/${parts.slice(jobAt).join("/")}`, url.origin);
+}
+
+async function fetchWorkday(url: URL) {
+  const api = workdayJsonUrl(url);
+  if (!api) return null;
+  const res = await fetch(api, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as {
+    jobPostingInfo?: { title?: string; jobDescription?: string; location?: string };
+    hiringOrganization?: { name?: string };
+  } | null;
+  const info = data?.jobPostingInfo;
+  if (!info?.jobDescription) return null;
+  const company = data?.hiringOrganization?.name;
+  const text = tidy(htmlToText(info.jobDescription));
+  return {
+    url: url.toString(),
+    title: [info.title, company].filter(Boolean).join(", "),
+    text: [info.title, company, info.location, "", text].filter((x) => x !== undefined).join("\n").slice(0, MAX_TEXT),
+  };
+}
+
 export { htmlToText };
 
 export async function fetchJobPost(raw: string) {
   let url = await assertPublicUrl(raw);
+
+  const workday = await fetchWorkday(url);
+  if (workday && workday.text.length >= 200) return workday;
 
   // Follow redirects ourselves so every hop is checked
   let res: Response | undefined;
@@ -97,11 +159,19 @@ export async function fetchJobPost(raw: string) {
   const html = (await res.text()).slice(0, MAX_HTML);
   const { document } = parseHTML(html);
   const pageTitle = document.querySelector("title")?.textContent?.trim() ?? "";
+
+  const structured = jobFromJsonLd(document as unknown as Document);
+  if (structured && structured.text.length >= 200) {
+    return { url: url.toString(), title: structured.title.slice(0, 200), text: structured.text.slice(0, MAX_TEXT) };
+  }
+
   const article = new Readability(document as unknown as Document).parse();
   const text = tidy(article?.content ? htmlToText(article.content) : (document.body?.textContent ?? ""));
 
   if (text.length < 200) {
-    throw new JobFetchError("We couldn't find the job text on that page. It may load with JavaScript or need a login.");
+    throw new JobFetchError(
+      "That page builds the job with JavaScript or needs a login, so we couldn't read it.",
+    );
   }
   return { url: url.toString(), title: (article?.title || pageTitle).slice(0, 200), text: text.slice(0, MAX_TEXT) };
 }

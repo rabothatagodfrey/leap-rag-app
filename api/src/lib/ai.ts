@@ -16,6 +16,17 @@ export function getModel() {
     : lmstudio(env.LMSTUDIO_MODEL);
 }
 
+/**
+ * Extra request settings. Qwen3.5 and similar models "think" before answering;
+ * with thinking on, a small model can use its whole answer budget on the thinking
+ * and return no answer. We ask LM Studio's chat template to switch it off.
+ */
+export function modelOptions() {
+  return env.AI_PROVIDER === "lmstudio"
+    ? { lmstudio: { chat_template_kwargs: { enable_thinking: false } } }
+    : undefined;
+}
+
 export function modelLabel() {
   return env.AI_PROVIDER === "gateway"
     ? `gateway:${env.GATEWAY_MODEL}`

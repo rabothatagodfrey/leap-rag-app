@@ -2,15 +2,17 @@ import { generateObject } from "ai";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { analyses, gaps } from "../db/schema.js";
-import { getModel, modelLabel } from "./ai.js";
+import { getModel, modelLabel, modelOptions } from "./ai.js";
 import { extrasSchema, matchSchema, type Match, type Verdict } from "./analysis-schema.js";
 
-const SYSTEM = `You are an honest, practical career coach and recruiter based in South Africa.
+const system = () => `Today's date is ${new Date().toISOString().slice(0, 10)}. Dates up to today are in the past or present, not typos.
+You are an honest, practical career coach and recruiter based in South Africa.
 You compare a candidate's resume with a job post.
 Rules:
 - Only use facts that are in the resume. Never invent experience, skills, dates or qualifications.
 - Be specific and brief. Plain English, no buzzwords.
-- Understand South African context: NQF levels, matric, diplomas, learnerships, SETA programmes.`;
+- Understand South African context: NQF levels, matric, diplomas, learnerships, SETA programmes.
+- Answer straight away with the JSON. Do not write out your thinking.`;
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[...]` : s);
 
@@ -35,9 +37,11 @@ async function runMatch(resume: string, job: string) {
   const { object } = await generateObject({
     model: getModel(),
     schema: matchSchema,
-    system: SYSTEM,
+    system: system(),
     temperature: 0.1,
-    maxOutputTokens: 2500,
+    // Room for the answer, plus thinking if the model does it anyway
+    maxOutputTokens: 8000,
+    providerOptions: modelOptions(),
     prompt: `List the requirements in this job post (up to 12, most important first) and check each one against the resume.
 - importance "must" for required items, "nice" for advantageous or nice-to-have items.
 - status "match" if the resume clearly shows it, "partial" if it shows some of it, "gap" if it doesn't.
@@ -63,9 +67,10 @@ async function runExtras(resume: string, match: Match) {
   const { object } = await generateObject({
     model: getModel(),
     schema: extrasSchema,
-    system: SYSTEM,
+    system: system(),
     temperature: 0.3,
-    maxOutputTokens: 3000,
+    maxOutputTokens: 9000,
+    providerOptions: modelOptions(),
     prompt: `The candidate is applying for: ${match.jobTitle}${match.company ? ` at ${match.company}` : ""}.
 Requirement check:
 ${reqs}
@@ -88,6 +93,10 @@ function friendlyError(err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
   if (/ECONNREFUSED|fetch failed|Cannot connect/i.test(msg)) {
     return "Couldn't reach the AI model. If you're running locally, start LM Studio's server with the model loaded.";
+  }
+  const finish = (err as { finishReason?: string })?.finishReason;
+  if (finish === "length") {
+    return "The AI model ran out of room before it finished. In LM Studio, turn off Thinking for the model (or raise its context length), then try again.";
   }
   if (/No object generated|could not parse|JSON/i.test(msg)) {
     return "The AI model gave an answer we couldn't read. Try again, or use a larger model.";
