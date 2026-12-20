@@ -10,6 +10,13 @@ leap-rag-app/
 └── api/   Hono backend: auth, parsing, AI, history     → http://localhost:8787
 ```
 
+## Quick start on Windows
+
+1. Double-click **`setup-windows.cmd`** once. It installs pnpm, the packages, and creates the database.
+2. Double-click **`dev.cmd`** whenever you want to run Leap. It starts the API and web app and opens http://localhost:3000.
+
+Postgres and LM Studio need to be running first.
+
 ## Prerequisites
 
 - Node.js 22+ and pnpm (`corepack enable`, then `corepack prepare pnpm@latest --activate`)
