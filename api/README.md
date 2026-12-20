@@ -6,17 +6,17 @@ Hono backend for Leap: auth, CV and job parsing, AI analysis, and history.
 
 ## Run locally
 
-1. Create the database (once): `createdb leap` (or create `leap` in pgAdmin)
-2. Set up and start:
+1. Set up and start (run these in PowerShell on Windows):
 
 ```bash
 cp .env.example .env    # edit DATABASE_URL to match your Postgres user/password
 pnpm install
+pnpm db:create          # creates the database if it doesn't exist
 pnpm db:push            # creates the tables
 pnpm dev                # http://localhost:8787
 ```
 
-3. Make sure LM Studio's server is running with your model loaded (Developer tab → Start server), and that `LMSTUDIO_MODEL` in `.env` matches the model ID it shows.
+2. Make sure LM Studio's server is running with your model loaded (Developer tab → Start server), and that `LMSTUDIO_MODEL` in `.env` matches the model ID it shows.
 
 ## Health checks
 
