@@ -16,6 +16,7 @@ const listFields = {
   company: analyses.company,
   jobUrl: analyses.jobUrl,
   score: analyses.score,
+  chance: analyses.chance,
   verdict: analyses.verdict,
   status: analyses.status,
   createdAt: analyses.createdAt,
@@ -132,7 +133,7 @@ analysisRoutes.post("/:id/retry", async (c) => {
   await db.delete(gaps).where(eq(gaps.analysisId, id));
   await db
     .update(analyses)
-    .set({ status: "pending", error: null, result: null, score: null, verdict: null, resumeId: resume.id, updatedAt: new Date() })
+    .set({ status: "pending", error: null, result: null, score: null, chance: null, verdict: null, resumeId: resume.id, updatedAt: new Date() })
     .where(eq(analyses.id, id));
   startInBackground(id, resume.text);
   return c.json({ id }, 202);

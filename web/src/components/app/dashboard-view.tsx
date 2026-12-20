@@ -7,7 +7,7 @@ import { Building2, CheckCircle2, ChevronRight, Circle, CircleDashed, FileUp, Lo
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
 import type { Dashboard, Gap, GapStatus } from "@/lib/types";
-import { ScoreRing, VerdictChip, timeAgo } from "./score";
+import { ScoreRing, VerdictChip, chanceBand, timeAgo } from "./score";
 import { cn } from "@/lib/utils";
 
 type Job = Dashboard["jobs"][number];
@@ -66,13 +66,25 @@ function JobCard({ job, onGapChange }: { job: Job; onGapChange: (g: Gap, s: GapS
             <span className="truncate">{job.company || "Company not listed"}</span>
             <span className="shrink-0 pl-2 text-muted-foreground/80">{timeAgo(job.createdAt)}</span>
           </p>
+          {job.chance != null && !running && (
+            <p className={cn("mt-1 text-xs font-semibold sm:hidden", chanceBand(job.chance).tone)}>
+              ~{job.chance}% chance of a callback
+            </p>
+          )}
         </div>
         {running ? (
           <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" /> Checking
           </span>
         ) : (
-          <VerdictChip verdict={job.verdict} className="hidden shrink-0 sm:inline" />
+          <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+            <VerdictChip verdict={job.verdict} />
+            {job.chance != null && (
+              <span className={cn("text-xs font-semibold", chanceBand(job.chance).tone)}>
+                ~{job.chance}% chance of a callback
+              </span>
+            )}
+          </div>
         )}
         <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </Link>

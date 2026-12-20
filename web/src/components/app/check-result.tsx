@@ -13,6 +13,8 @@ import {
   ChevronDown,
   CircleDashed,
   ExternalLink,
+  ShieldAlert,
+  Sparkles,
   Hammer,
   LoaderCircle,
   MessagesSquare,
@@ -26,7 +28,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
 import type { Check, Extras, Gap, GapStatus, ReqStatus } from "@/lib/types";
-import { ScoreRing, VerdictChip, timeAgo } from "./score";
+import { ScoreRing, VerdictChip, chanceBand, timeAgo } from "./score";
 import { cn } from "@/lib/utils";
 
 /* ---------- Progress while the check runs ---------- */
@@ -62,6 +64,81 @@ function Progress({ status }: { status: Check["status"] }) {
   );
 }
 
+/* ---------- Chance of hearing back ---------- */
+
+const advice: Record<NonNullable<Check["verdict"]>, string> = {
+  apply: "Apply now. You meet what they ask for.",
+  apply_with_gaps: "Apply now. Your gaps can be learned, so mention you're working on them, and use the resume tips.",
+  worth_a_try: "Worth a try. You're not the obvious pick, but nothing rules you out. Tailor your resume and apply.",
+  not_yet: "Not yet. Close the blocking gaps first, or look for a similar role that fits better.",
+};
+
+function Chances({ check }: { check: Check }) {
+  const reqs = check.result?.match?.requirements ?? [];
+  if (check.chance == null || !check.verdict) return null;
+  const band = chanceBand(check.chance);
+  const blocking = reqs.filter((r) => r.dealBreaker && r.status !== "match");
+  const learnable = reqs.filter((r) => !r.dealBreaker && r.status !== "match");
+  const strengths = reqs.filter((r) => r.status === "match" && r.importance === "must");
+  return (
+    <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">Your chances</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Chance of hearing back after you apply</p>
+        </div>
+        <p className={cn("text-right", band.tone)}>
+          <span className="text-4xl font-black tabular-nums">~{check.chance}%</span>
+          <span className="block text-sm font-bold">{band.label}</span>
+        </p>
+      </div>
+      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-cloud" aria-hidden>
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${check.chance}%` }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="h-full rounded-full"
+          style={{ background: band.bar }}
+        />
+      </div>
+
+      <p className="mt-5 text-lg font-semibold leading-snug">{advice[check.verdict]}</p>
+      {check.result?.match?.outlook && <p className="mt-2 text-muted-foreground">{check.result.match.outlook}</p>}
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className={cn("rounded-2xl p-4", blocking.length ? "bg-coral/8" : "bg-cloud")}>
+          <p className={cn("flex items-center gap-1.5 text-sm font-bold", blocking.length ? "text-[#c42d27]" : "text-muted-foreground")}>
+            <ShieldAlert className="size-4" /> Blocking
+          </p>
+          <p className="mt-1.5 text-sm">
+            {blocking.length ? blocking.map((r) => r.requirement).join(", ") : "Nothing. No deal-breakers found."}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-accent/70 p-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-accent-foreground">
+            <CircleDashed className="size-4" /> Not blocking
+          </p>
+          <p className="mt-1.5 text-sm">
+            {learnable.length ? learnable.map((r) => r.requirement).join(", ") : "No other gaps."}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-mint/10 p-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-[#0f7a4c]">
+            <Sparkles className="size-4" /> Your strengths
+          </p>
+          <p className="mt-1.5 text-sm">
+            {strengths.length ? strengths.map((r) => r.requirement).join(", ") : "Not many must-haves matched yet."}
+          </p>
+        </div>
+      </div>
+      <p className="mt-4 text-xs text-muted-foreground">
+        An estimate from how well your resume matches this post, not real hiring data. Recruiters, timing and
+        the number of applicants all play a part.
+      </p>
+    </section>
+  );
+}
+
 /* ---------- Requirement table ---------- */
 
 const reqStyle: Record<ReqStatus, { icon: LucideIcon; label: string; className: string }> = {
@@ -92,6 +169,11 @@ function Requirements({ check }: { check: Check }) {
                   {r.importance === "nice" && (
                     <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground">
                       nice to have
+                    </span>
+                  )}
+                  {r.dealBreaker && (
+                    <span className="ml-2 rounded-full bg-coral/12 px-2 py-0.5 align-middle text-xs font-bold text-[#c42d27]">
+                      deal-breaker
                     </span>
                   )}
                 </p>
@@ -475,6 +557,7 @@ export function CheckResult() {
               <p className="mt-3 text-lg leading-relaxed">{match.summary}</p>
             </div>
           </motion.section>
+          <Chances check={check} />
           <Requirements check={check} />
           <NextSteps check={check} onGapChange={onGapChange} />
         </>

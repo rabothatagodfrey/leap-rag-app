@@ -16,8 +16,15 @@ Rules:
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[...]` : s);
 
-/** Fit score from the requirements, so the same match always gives the same score. */
-export function scoreMatch(match: Match): { score: number; verdict: Verdict } {
+/**
+ * Fit score, chance of hearing back and a recommendation, all worked out from the
+ * requirements so the same match always gives the same answer.
+ * - Fit: must-haves count double nice-to-haves; match 1, partial 0.5, gap 0.
+ * - Chance: starts at the fit (never above 90), is capped hard by a missing
+ *   deal-breaker (location, licence, required degree...) and lowered for a partial one.
+ *   Learnable gaps only count through the fit.
+ */
+export function scoreMatch(match: Match): { score: number; chance: number; verdict: Verdict } {
   const weight = { must: 1, nice: 0.5 } as const;
   const value = { match: 1, partial: 0.5, gap: 0 } as const;
   let total = 0;
@@ -27,10 +34,21 @@ export function scoreMatch(match: Match): { score: number; verdict: Verdict } {
     got += weight[r.importance] * value[r.status];
   }
   const score = total ? Math.round((got / total) * 100) : 0;
-  const mustGaps = match.requirements.filter((r) => r.importance === "must" && r.status === "gap").length;
+
+  const blockers = match.requirements.filter((r) => r.dealBreaker && r.status === "gap").length;
+  const partialBlockers = match.requirements.filter((r) => r.dealBreaker && r.status === "partial").length;
+  const mustGaps = match.requirements.filter((r) => r.importance === "must" && r.status === "gap" && !r.dealBreaker).length;
+
+  let chance = Math.min(90, score);
+  chance -= partialBlockers * 10;
+  chance -= Math.max(0, mustGaps - 2) * 5; // many missing must-haves add up, even if learnable
+  if (blockers > 0) chance = Math.min(chance, 20 - (blockers - 1) * 5);
+  chance = Math.max(5, Math.round(chance));
+
   const anyGaps = match.requirements.some((r) => r.status !== "match");
-  const verdict: Verdict = score < 55 || mustGaps >= 2 ? "not_yet" : anyGaps ? "apply_with_gaps" : "apply";
-  return { score, verdict };
+  const verdict: Verdict =
+    blockers > 0 || chance < 35 ? "not_yet" : chance < 60 ? "worth_a_try" : anyGaps ? "apply_with_gaps" : "apply";
+  return { score, chance, verdict };
 }
 
 async function runMatch(resume: string, job: string) {
@@ -46,6 +64,8 @@ async function runMatch(resume: string, job: string) {
 - importance "must" for required items, "nice" for advantageous or nice-to-have items.
 - status "match" if the resume clearly shows it, "partial" if it shows some of it, "gap" if it doesn't.
 - evidence: a few words from the resume, or what is missing.
+- Include location / right to work as a requirement when the post states where the job is based and the resume shows the candidate is elsewhere.
+- dealBreaker: true ONLY for things that usually get an application rejected at screening (location or right to work, a legally required licence or registration, an explicitly required degree, or experience far below the minimum). Skills and tools that can be learned are never deal-breakers.
 
 JOB POST:
 """
@@ -110,7 +130,7 @@ export async function runAnalysis(id: string, resumeText: string) {
   if (!row) return;
   try {
     const match = await runMatch(resumeText, row.jobText);
-    const { score, verdict } = scoreMatch(match);
+    const { score, chance, verdict } = scoreMatch(match);
     await db
       .update(analyses)
       .set({
@@ -118,6 +138,7 @@ export async function runAnalysis(id: string, resumeText: string) {
         jobTitle: match.jobTitle || row.jobTitle,
         company: match.company || row.company,
         score,
+        chance,
         verdict,
         result: { match },
         model: modelLabel(),

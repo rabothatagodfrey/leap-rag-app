@@ -38,8 +38,9 @@ export const analyses = pgTable(
     jobText: text("job_text").notNull(),
     // pending -> matched (requirements + score ready) -> done (plan, prep, tips ready) | failed
     status: text("status").default("pending").notNull(),
-    score: integer("score"), // 0-100
-    verdict: text("verdict"), // apply | apply_with_gaps | not_yet
+    score: integer("score"), // 0-100, how well the resume matches
+    chance: integer("chance"), // 0-100, estimated chance of hearing back
+    verdict: text("verdict"), // apply | apply_with_gaps | worth_a_try | not_yet
     result: jsonb("result").$type<AnalysisResult>(),
     error: text("error"),
     model: text("model"),

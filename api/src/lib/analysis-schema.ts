@@ -5,6 +5,11 @@ export const matchSchema = z.object({
   jobTitle: z.string().describe("The job title from the post"),
   company: z.string().describe("The hiring company, or an empty string if not stated"),
   summary: z.string().describe("Two short sentences on how well the resume fits this job"),
+  outlook: z
+    .string()
+    .describe(
+      "One or two sentences: would a recruiter shortlist this resume, and what most affects that? Mention any deal-breaker such as location or right to work, a required licence, or a required degree.",
+    ),
   requirements: z
     .array(
       z.object({
@@ -14,6 +19,11 @@ export const matchSchema = z.object({
         evidence: z
           .string()
           .describe("What in the resume shows this, in a few words. For a gap, say what is missing."),
+        dealBreaker: z
+          .boolean()
+          .describe(
+            "true only if NOT meeting this would usually get an application rejected at screening: location or right to work, a legally required licence or registration, an explicitly required degree, or experience far below the minimum. Learnable skills and tools are false.",
+          ),
       }),
     )
     .min(1)
@@ -66,4 +76,4 @@ export const extrasSchema = z.object({
 export type Match = z.infer<typeof matchSchema>;
 export type Extras = z.infer<typeof extrasSchema>;
 export type AnalysisResult = { match?: Match; extras?: Extras };
-export type Verdict = "apply" | "apply_with_gaps" | "not_yet";
+export type Verdict = "apply" | "apply_with_gaps" | "worth_a_try" | "not_yet";

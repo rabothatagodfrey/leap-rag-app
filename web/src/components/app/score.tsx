@@ -36,6 +36,7 @@ export function ScoreRing({ value, size = 56, stroke = 6 }: { value: number | nu
 const verdicts: Record<Verdict, { label: string; className: string }> = {
   apply: { label: "Apply", className: "bg-mint/12 text-[#0f7a4c]" },
   apply_with_gaps: { label: "Apply, close gaps", className: "bg-accent text-accent-foreground" },
+  worth_a_try: { label: "Worth a try", className: "bg-[#f1ecff] text-[#5b3fc4]" },
   not_yet: { label: "Not yet", className: "bg-sun/18 text-[#9a5f00]" },
 };
 
@@ -43,6 +44,14 @@ export function VerdictChip({ verdict, className }: { verdict: Verdict | null; c
   if (!verdict) return null;
   const v = verdicts[verdict];
   return <span className={cn("rounded-full px-3 py-1 text-xs font-bold", v.className, className)}>{v.label}</span>;
+}
+
+/** Plain-language band for a chance-of-hearing-back estimate */
+export function chanceBand(chance: number) {
+  if (chance >= 65) return { label: "Good chance", tone: "text-[#0f7a4c]", bar: "var(--mint)" };
+  if (chance >= 45) return { label: "Fair chance", tone: "text-accent-foreground", bar: "var(--primary)" };
+  if (chance >= 25) return { label: "Long shot", tone: "text-[#5b3fc4]", bar: "#8b6cf0" };
+  return { label: "Unlikely for now", tone: "text-[#9a5f00]", bar: "var(--sun)" };
 }
 
 export function timeAgo(iso: string) {

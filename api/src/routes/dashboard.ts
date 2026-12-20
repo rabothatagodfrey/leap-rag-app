@@ -19,6 +19,7 @@ dashboardRoutes.get("/", async (c) => {
         jobTitle: analyses.jobTitle,
         company: analyses.company,
         score: analyses.score,
+        chance: analyses.chance,
         verdict: analyses.verdict,
         status: analyses.status,
         createdAt: analyses.createdAt,

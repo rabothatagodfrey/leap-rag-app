@@ -1,6 +1,6 @@
 // Shapes returned by leap-api
 
-export type Verdict = "apply" | "apply_with_gaps" | "not_yet";
+export type Verdict = "apply" | "apply_with_gaps" | "worth_a_try" | "not_yet";
 export type CheckStatus = "pending" | "matched" | "done" | "failed";
 export type GapStatus = "not_started" | "learning" | "done";
 export type ReqStatus = "match" | "partial" | "gap";
@@ -12,6 +12,7 @@ export type CheckSummary = {
   jobTitle: string | null;
   company: string | null;
   score: number | null;
+  chance: number | null;
   verdict: Verdict | null;
   status: CheckStatus;
   createdAt: string;
@@ -22,9 +23,10 @@ export type Requirement = {
   importance: "must" | "nice";
   status: ReqStatus;
   evidence: string;
+  dealBreaker?: boolean;
 };
 
-export type Match = { jobTitle: string; company: string; summary: string; requirements: Requirement[] };
+export type Match = { jobTitle: string; company: string; summary: string; outlook?: string; requirements: Requirement[] };
 
 export type Extras = {
   resumeTips: { before: string; after: string; why: string }[];
