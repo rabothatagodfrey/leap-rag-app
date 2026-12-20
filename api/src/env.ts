@@ -1,11 +1,20 @@
 import { z } from "zod";
 
+// On Vercel the website and API share one address, so it defaults to this deployment's own URL.
+const vercelUrl =
+  process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : undefined;
+const siteUrl = vercelUrl ?? "http://localhost:3000";
+
 const schema = z.object({
   PORT: z.coerce.number().default(8787),
-  WEB_URL: z.string().default("http://localhost:3000"),
+  WEB_URL: z.string().default(siteUrl),
   DATABASE_URL: z.string().optional(),
   // Auth. BETTER_AUTH_URL is the web app's URL, because the web app proxies /api/* to this API.
-  BETTER_AUTH_URL: z.string().default("http://localhost:3000"),
+  BETTER_AUTH_URL: z.string().default(siteUrl),
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -18,3 +27,12 @@ const schema = z.object({
 });
 
 export const env = schema.parse(process.env);
+
+// Every address this deployment answers on (production domain plus its own deployment URL).
+export const trustedOrigins = [
+  ...new Set(
+    [env.WEB_URL, process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`].filter(
+      (u): u is string => Boolean(u),
+    ),
+  ),
+];

@@ -37,4 +37,4 @@ See `web/README.md` and `api/README.md` for details.
 
 ## Deploy (Vercel)
 
-Import this repo twice in Vercel: one project with Root Directory `web`, one with Root Directory `api`.
+One Vercel project runs both parts through `vercel.json` (Vercel Services, beta): `/api/*` goes to the Hono API, everything else to the Next.js site, on one address. Env vars on the project: `BETTER_AUTH_SECRET`, `DATABASE_URL` (Neon), `AI_PROVIDER=gateway`, `GATEWAY_MODEL`, `ENABLE_EXPERIMENTAL_COREPACK=1`. The site URL is picked up automatically. Each build pushes the database schema.
