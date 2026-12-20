@@ -16,6 +16,7 @@ import {
   Hammer,
   LoaderCircle,
   MessagesSquare,
+  Plus,
   PenLine,
   RotateCcw,
   Trash2,
@@ -412,7 +413,13 @@ export function CheckResult() {
           </p>
         </div>
         {!running && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/check/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-transform hover:scale-[1.03]"
+            >
+              <Plus className="size-4" strokeWidth={2.5} /> Check another job
+            </Link>
             <button
               type="button"
               onClick={retry}
@@ -478,6 +485,16 @@ export function CheckResult() {
         <summary className="cursor-pointer font-bold">The job post we read</summary>
         <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground">{check.jobText}</p>
       </details>
+      {!running && (
+        <div className="mt-8 flex justify-center">
+          <Link
+            href="/check/new"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 font-bold text-primary-foreground shadow-[0_12px_30px_-12px_var(--primary)] transition-transform hover:scale-[1.03]"
+          >
+            <Plus className="size-4" strokeWidth={2.5} /> Check another job
+          </Link>
+        </div>
+      )}
       {check.model && <p className="mt-4 text-center text-xs text-muted-foreground">Checked with {check.model}</p>}
     </div>
   );

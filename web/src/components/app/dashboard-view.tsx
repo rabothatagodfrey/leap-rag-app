@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { useState } from "react";
-import { motion } from "motion/react";
-import { CheckCircle2, Circle, CircleDashed, FileUp, LoaderCircle, Plus, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Building2, CheckCircle2, ChevronRight, Circle, CircleDashed, FileUp, LoaderCircle, Plus, Search } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
-import type { Dashboard, GapStatus } from "@/lib/types";
+import type { CheckSummary, Dashboard, GapStatus } from "@/lib/types";
 import { ScoreRing, VerdictChip, timeAgo } from "./score";
 import { cn } from "@/lib/utils";
 
@@ -29,11 +28,111 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
+type Sort = "newest" | "best";
+
+function JobsList({ jobs }: { jobs: CheckSummary[] }) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("newest");
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? jobs.filter((j) => `${j.jobTitle ?? ""} ${j.company ?? ""}`.toLowerCase().includes(q))
+      : jobs;
+    return sort === "best" ? [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : list;
+  }, [jobs, query, sort]);
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">
+          Your jobs <span className="text-muted-foreground">({jobs.length})</span>
+        </h2>
+        <div role="radiogroup" aria-label="Sort jobs" className="inline-flex rounded-full bg-white p-1">
+          {(
+            [
+              ["newest", "Newest"],
+              ["best", "Best fit"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={sort === v}
+              onClick={() => setSort(v)}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                sort === v ? "bg-foreground text-white" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {jobs.length > 3 && (
+        <label className="relative mt-4 block">
+          <span className="sr-only">Search by role or company</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by role or company"
+            className="w-full rounded-2xl border border-transparent bg-white py-3 pl-11 pr-4 text-[15px] outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
+          />
+        </label>
+      )}
+
+      <ul className="mt-4 overflow-hidden rounded-3xl bg-white">
+        {shown.map((r) => {
+          const running = r.status === "pending" || r.status === "matched";
+          return (
+            <li key={r.id} className="border-b border-border last:border-0">
+              <Link href={`/check/${r.id}`} className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-cloud/60 sm:px-5">
+                {r.status === "failed" ? (
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-[#c42d27]">
+                    Failed
+                  </span>
+                ) : (
+                  <ScoreRing value={r.status === "pending" ? null : r.score} size={48} stroke={5} />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold">{r.jobTitle ?? "Reading the job post…"}</p>
+                  <p className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
+                    <Building2 className="size-3.5 shrink-0" />
+                    <span className="truncate">{r.company || "Company not listed"}</span>
+                  </p>
+                </div>
+                <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+                  {running ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                      <LoaderCircle className="size-4 animate-spin" /> Checking
+                    </span>
+                  ) : (
+                    <VerdictChip verdict={r.verdict} />
+                  )}
+                  <span className="text-xs text-muted-foreground">{timeAgo(r.createdAt)}</span>
+                </div>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          );
+        })}
+        {shown.length === 0 && (
+          <li className="px-5 py-8 text-center text-muted-foreground">No jobs match &ldquo;{query}&rdquo;.</li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
 export function DashboardView() {
   const { data: session } = useSession();
   const { data, error, isLoading, mutate } = useSWR<Dashboard>("/dashboard", {
     // Keep refreshing while a check is still running
-    refreshInterval: (d) => (d?.recent.some((r) => r.status === "pending" || r.status === "matched") ? 2000 : 0),
+    refreshInterval: (d) => (d?.jobs.some((r) => r.status === "pending" || r.status === "matched") ? 2000 : 0),
   });
   const [busy, setBusy] = useState<string | null>(null);
   const firstName = session?.user.name.split(" ")[0] ?? "";
@@ -99,50 +198,7 @@ export function DashboardView() {
           </div>
 
           <div className="mt-10 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-            <section>
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-xl font-bold">Recent checks</h2>
-              </div>
-              <ul className="mt-4 space-y-3">
-                {data.recent.map((r, i) => {
-                  const running = r.status === "pending" || r.status === "matched";
-                  return (
-                    <motion.li
-                      key={r.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.04 }}
-                    >
-                      <Link
-                        href={`/check/${r.id}`}
-                        className="flex items-center gap-4 rounded-3xl border border-transparent bg-white p-4 transition-colors hover:border-border sm:p-5"
-                      >
-                        {r.status === "failed" ? (
-                          <span className="flex size-14 items-center justify-center rounded-full bg-coral/10 text-xs font-bold text-[#c42d27]">
-                            Failed
-                          </span>
-                        ) : (
-                          <ScoreRing value={r.status === "pending" ? null : r.score} />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-bold">{r.jobTitle ?? "Reading the job post…"}</p>
-                          <p className="truncate text-sm text-muted-foreground">
-                            {[r.company, timeAgo(r.createdAt)].filter(Boolean).join(", ")}
-                          </p>
-                        </div>
-                        {running ? (
-                          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                            <LoaderCircle className="size-4 animate-spin" /> Checking
-                          </span>
-                        ) : (
-                          <VerdictChip verdict={r.verdict} className="hidden sm:inline" />
-                        )}
-                      </Link>
-                    </motion.li>
-                  );
-                })}
-              </ul>
-            </section>
+            <JobsList jobs={data.jobs} />
 
             <section>
               <h2 className="text-xl font-bold">Skills to work on</h2>
