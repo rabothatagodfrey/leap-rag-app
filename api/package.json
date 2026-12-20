@@ -11,17 +11,21 @@
     "db:create": "tsx --env-file=.env scripts/create-db.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
+    "db:push": "tsx --env-file=.env scripts/pre-push.ts && drizzle-kit push",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.109",
     "@hono/node-server": "^2.1.13",
+    "@mozilla/readability": "^0.6.0",
     "ai": "^7.1.15",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.3",
+    "linkedom": "^0.18.15",
+    "mammoth": "^1.13.1",
     "pg": "^8.23.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

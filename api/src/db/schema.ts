@@ -1,42 +1,67 @@
-import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.js";
+import type { AnalysisResult } from "../lib/analysis-schema.js";
 
 // Better Auth tables (user, session, account, verification).
 // Regenerate with: npx auth@latest generate --config src/lib/auth.ts --output src/db/auth-schema.ts
 export * from "./auth-schema.js";
 
-export const cvs = pgTable("cvs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
+const userId = () =>
+  text("user_id")
     .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  label: text("label"),
-  text: text("text").notNull(), // extracted CV text, never the file
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+    .references(() => user.id, { onDelete: "cascade" });
 
-export const analyses = pgTable("analyses", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  cvId: uuid("cv_id").references(() => cvs.id, { onDelete: "cascade" }),
-  jobTitle: text("job_title"),
-  company: text("company"),
-  jobUrl: text("job_url"),
-  jobText: text("job_text").notNull(),
-  score: integer("score"), // 0–100
-  verdict: text("verdict"), // "apply" | "apply_with_gaps" | "not_yet"
-  result: jsonb("result"), // full structured analysis
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+/** A resume the user uploaded. We keep the extracted text, never the file. */
+export const resumes = pgTable(
+  "resumes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    name: text("name").notNull(),
+    text: text("text").notNull(),
+    isDefault: boolean("is_default").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("resumes_user_idx").on(t.userId)],
+);
 
-export const gaps = pgTable("gaps", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  analysisId: uuid("analysis_id")
-    .references(() => analyses.id, { onDelete: "cascade" })
-    .notNull(),
-  skill: text("skill").notNull(),
-  status: text("status").default("not_started").notNull(), // not_started | learning | done
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+/** One check of a resume against a job post. */
+export const analyses = pgTable(
+  "analyses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    resumeId: uuid("resume_id").references(() => resumes.id, { onDelete: "set null" }),
+    jobTitle: text("job_title"),
+    company: text("company"),
+    jobUrl: text("job_url"),
+    jobText: text("job_text").notNull(),
+    // pending -> matched (requirements + score ready) -> done (plan, prep, tips ready) | failed
+    status: text("status").default("pending").notNull(),
+    score: integer("score"), // 0-100
+    verdict: text("verdict"), // apply | apply_with_gaps | not_yet
+    result: jsonb("result").$type<AnalysisResult>(),
+    error: text("error"),
+    model: text("model"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("analyses_user_idx").on(t.userId)],
+);
+
+/** A missing or partial requirement the user can work on. */
+export const gaps = pgTable(
+  "gaps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    analysisId: uuid("analysis_id")
+      .references(() => analyses.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: userId(),
+    skill: text("skill").notNull(),
+    severity: text("severity").default("gap").notNull(), // gap | partial
+    status: text("status").default("not_started").notNull(), // not_started | learning | done
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("gaps_user_idx").on(t.userId)],
+);

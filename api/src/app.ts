@@ -5,6 +5,7 @@ import { env } from "./env.js";
 import { auth, authProviders } from "./lib/auth.js";
 import { health } from "./routes/health.js";
 import { me } from "./routes/me.js";
+import { resumeRoutes } from "./routes/resumes.js";
 
 const app = new Hono();
 
@@ -26,6 +27,7 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.get("/api/auth-providers", (c) => c.json(authProviders));
 
 app.route("/api/me", me);
+app.route("/api/resumes", resumeRoutes);
 app.route("/health", health);
 
 export default app;
