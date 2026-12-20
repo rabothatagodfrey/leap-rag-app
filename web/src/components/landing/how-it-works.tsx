@@ -242,8 +242,8 @@ function PinnedTour() {
   return (
     <div ref={sectionRef} className="relative h-[230vh] [overflow-anchor:none]">
       {/* Sticks just under the nav at its natural height, so there is no empty band above or below it */}
-      <div className="sticky top-24">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-[0.9fr_1.1fr] items-center gap-16 px-5">
+      <div className="sticky top-24 px-5">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[0.9fr_1.1fr] items-center gap-16">
           <div>
             <p className="text-[15px] font-medium text-muted-foreground">How it works</p>
             <h2 className="mt-3 max-w-md text-5xl font-extrabold tracking-[-0.03em]">
