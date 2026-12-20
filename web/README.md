@@ -30,4 +30,10 @@ pnpm dlx shadcn@latest add button card input
 |---|---|
 | `/` | Landing page |
 | `/sign-up`, `/sign-in` | Create an account or log in (Better Auth) |
-| `/dashboard` | Signed-in home (redirects to `/sign-in` when logged out) |
+| `/dashboard` | Stats, recent checks and skills to work on |
+| `/check/new` | Pick or upload a resume, add a job link or text, start a check |
+| `/check/[id]` | Live progress, then the fit score, requirement table, study plan, interview prep and resume tips |
+| `/resumes` | Upload, set the default, delete |
+| `/settings` | Account details and "delete all my data" |
+
+Signed-in pages live in `src/app/(app)` and share the app shell (`src/components/app/app-shell.tsx`). Data comes from leap-api through SWR (`src/lib/api.ts`), and running checks refresh every 1.5 seconds until they finish.
