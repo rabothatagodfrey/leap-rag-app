@@ -39,8 +39,14 @@ export function Details() {
             your information safe.
           </p>
         </div>
-        <div className="rounded-[36px] bg-cloud p-3 sm:p-5">
-          <ArrivingList items={details.map((d) => <DetailCard key={d.title} {...d} />)} visible={4} />
+        {/* Fixed height so the page doesn't shift as cards of different heights arrive */}
+        <div className="h-[470px] overflow-hidden rounded-[36px] bg-cloud p-3 sm:h-[450px] sm:p-5">
+          <div className="h-full [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
+            <ArrivingList
+              items={details.map((d) => <DetailCard key={d.title} {...d} />)}
+              visible={5}
+            />
+          </div>
         </div>
       </div>
     </section>
