@@ -7,7 +7,8 @@ export function proxy(request: NextRequest) {
   const hasSession = Boolean(getSessionCookie(request));
   const { pathname } = request.nextUrl;
 
-  if (!hasSession && pathname.startsWith("/dashboard")) {
+  const appPage = ["/dashboard", "/check", "/resumes", "/settings"].some((p) => pathname.startsWith(p));
+  if (!hasSession && appPage) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
   if (hasSession && (pathname === "/sign-in" || pathname === "/sign-up")) {
@@ -17,5 +18,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/sign-in", "/sign-up"],
+  matcher: ["/dashboard/:path*", "/check/:path*", "/resumes/:path*", "/settings/:path*", "/sign-in", "/sign-up"],
 };
