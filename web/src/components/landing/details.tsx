@@ -29,9 +29,9 @@ function DetailCard({ emoji, tint, title, body }: (typeof details)[number]) {
 export function Details() {
   return (
     <section className="px-5 py-24">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1fr_1.15fr]">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div>
-          <h2 className="max-w-md text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">
+          <h2 className="max-w-md text-4xl font-extrabold tracking-[-0.03em] lg:text-5xl">
             Details that make it easier.
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
