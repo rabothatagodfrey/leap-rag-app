@@ -20,7 +20,11 @@ type Mark = { d: string; weight: number; fill?: string };
 
 export function Ink({ mark, children }: { mark: "circle" | "underline"; children: ReactNode }) {
   return (
-    <span data-ink={mark} className="relative whitespace-nowrap">
+    <span
+      data-ink={mark}
+      // A little room around the circled word so the ring doesn't cut into its neighbours
+      className={mark === "circle" ? "relative mx-[0.16em] whitespace-nowrap" : "relative"}
+    >
       {children}
     </span>
   );
@@ -77,7 +81,7 @@ function buildMarks(root: HTMLElement, seed: number, accent: string): Mark[] {
     const r = circled.getBoundingClientRect();
     const cx = r.left - base.left + r.width / 2;
     const cy = r.top - base.top + r.height * 0.52;
-    const rx = r.width / 2 + em * 0.32;
+    const rx = r.width / 2 + em * 0.24;
     const ry = r.height / 2 + em * 0.02;
     ring = { cx, cy, rx, ry };
     const pts: Pt[] = [];
@@ -149,7 +153,7 @@ function buildMarks(root: HTMLElement, seed: number, accent: string): Mark[] {
       return `M${x},${y - s} Q${x + k},${y - k} ${x + s},${y} Q${x + k},${y + k} ${x},${y + s} Q${x - k},${y + k} ${x - s},${y} Q${x - k},${y - k} ${x},${y - s} Z`;
     };
     marks.push({ d: sparkle(cx + rx + em * 0.55, cy - ry - em * 0.35, em * 0.16), weight: 0.35, fill: accent });
-    marks.push({ d: sparkle(cx - rx - em * 0.1, cy + ry + em * 0.45, em * 0.1), weight: 0.3, fill: accent });
+    marks.push({ d: sparkle(startPt[0] - em * 0.4, startPt[1] + em * 0.45, em * 0.1), weight: 0.3, fill: accent });
   }
 
   // A small plus near the end of the underline
