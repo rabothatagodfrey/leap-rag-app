@@ -1,0 +1,142 @@
+import { generateObject } from "ai";
+import { eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { analyses, gaps } from "../db/schema.js";
+import { getModel, modelLabel } from "./ai.js";
+import { extrasSchema, matchSchema, type Match, type Verdict } from "./analysis-schema.js";
+
+const SYSTEM = `You are an honest, practical career coach and recruiter based in South Africa.
+You compare a candidate's resume with a job post.
+Rules:
+- Only use facts that are in the resume. Never invent experience, skills, dates or qualifications.
+- Be specific and brief. Plain English, no buzzwords.
+- Understand South African context: NQF levels, matric, diplomas, learnerships, SETA programmes.`;
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[...]` : s);
+
+/** Fit score from the requirements, so the same match always gives the same score. */
+export function scoreMatch(match: Match): { score: number; verdict: Verdict } {
+  const weight = { must: 1, nice: 0.5 } as const;
+  const value = { match: 1, partial: 0.5, gap: 0 } as const;
+  let total = 0;
+  let got = 0;
+  for (const r of match.requirements) {
+    total += weight[r.importance];
+    got += weight[r.importance] * value[r.status];
+  }
+  const score = total ? Math.round((got / total) * 100) : 0;
+  const mustGaps = match.requirements.filter((r) => r.importance === "must" && r.status === "gap").length;
+  const anyGaps = match.requirements.some((r) => r.status !== "match");
+  const verdict: Verdict = score < 55 || mustGaps >= 2 ? "not_yet" : anyGaps ? "apply_with_gaps" : "apply";
+  return { score, verdict };
+}
+
+async function runMatch(resume: string, job: string) {
+  const { object } = await generateObject({
+    model: getModel(),
+    schema: matchSchema,
+    system: SYSTEM,
+    temperature: 0.1,
+    maxOutputTokens: 2500,
+    prompt: `List the requirements in this job post (up to 12, most important first) and check each one against the resume.
+- importance "must" for required items, "nice" for advantageous or nice-to-have items.
+- status "match" if the resume clearly shows it, "partial" if it shows some of it, "gap" if it doesn't.
+- evidence: a few words from the resume, or what is missing.
+
+JOB POST:
+"""
+${clip(job, 10_000)}
+"""
+
+RESUME:
+"""
+${clip(resume, 12_000)}
+"""`,
+  });
+  return object;
+}
+
+async function runExtras(resume: string, match: Match) {
+  const reqs = match.requirements
+    .map((r) => `- [${r.status}] ${r.requirement} (${r.importance}) — ${r.evidence}`)
+    .join("\n");
+  const { object } = await generateObject({
+    model: getModel(),
+    schema: extrasSchema,
+    system: SYSTEM,
+    temperature: 0.3,
+    maxOutputTokens: 3000,
+    prompt: `The candidate is applying for: ${match.jobTitle}${match.company ? ` at ${match.company}` : ""}.
+Requirement check:
+${reqs}
+
+Write:
+1. resumeTips: up to 4 stronger ways to describe experience that IS in the resume, aimed at this job.
+2. studyPlan: one item for each "gap" or "partial" requirement (most important first). Steps use well-known FREE resources by name (no links), e.g. freeCodeCamp, Khan Academy, Microsoft Learn, AWS Skill Builder, Google Digital Skills for Africa, YouTube channels. Keep weeks realistic.
+3. interviewQuestions: 5 to 7 likely questions for this role, each with a hint for answering from the candidate's own experience.
+4. askThem: 3 good questions the candidate can ask the interviewer.
+
+RESUME:
+"""
+${clip(resume, 12_000)}
+"""`,
+  });
+  return object;
+}
+
+function friendlyError(err: unknown) {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/ECONNREFUSED|fetch failed|Cannot connect/i.test(msg)) {
+    return "Couldn't reach the AI model. If you're running locally, start LM Studio's server with the model loaded.";
+  }
+  if (/No object generated|could not parse|JSON/i.test(msg)) {
+    return "The AI model gave an answer we couldn't read. Try again, or use a larger model.";
+  }
+  return "Something went wrong while checking this job. Try again.";
+}
+
+/** Runs both phases for an analysis row, saving progress as it goes. */
+export async function runAnalysis(id: string, resumeText: string) {
+  const [row] = await db.select().from(analyses).where(eq(analyses.id, id));
+  if (!row) return;
+  try {
+    const match = await runMatch(resumeText, row.jobText);
+    const { score, verdict } = scoreMatch(match);
+    await db
+      .update(analyses)
+      .set({
+        status: "matched",
+        jobTitle: match.jobTitle || row.jobTitle,
+        company: match.company || row.company,
+        score,
+        verdict,
+        result: { match },
+        model: modelLabel(),
+        updatedAt: new Date(),
+      })
+      .where(eq(analyses.id, id));
+
+    const gapRows = match.requirements
+      .filter((r) => r.status !== "match")
+      .map((r) => ({ analysisId: id, userId: row.userId, skill: r.requirement, severity: r.status }));
+    if (gapRows.length) await db.insert(gaps).values(gapRows);
+
+    const extras = await runExtras(resumeText, match);
+    await db
+      .update(analyses)
+      .set({ status: "done", result: { match, extras }, updatedAt: new Date() })
+      .where(eq(analyses.id, id));
+  } catch (err) {
+    console.error(`analysis ${id} failed`, err);
+    const [current] = await db.select({ status: analyses.status }).from(analyses).where(eq(analyses.id, id));
+    // If the match finished but the extras failed, keep the match and mark it done with a note
+    await db
+      .update(analyses)
+      .set(
+        current?.status === "matched"
+          ? { status: "done", error: "We couldn't write the study plan and interview prep. Try re-checking.", updatedAt: new Date() }
+          : { status: "failed", error: friendlyError(err), updatedAt: new Date() },
+      )
+      .where(eq(analyses.id, id));
+  }
+}

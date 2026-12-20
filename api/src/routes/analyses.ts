@@ -1,0 +1,148 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { analyses, gaps, resumes } from "../db/schema.js";
+import { requireUser, type AuthedEnv } from "../lib/session.js";
+import { fetchJobPost, JobFetchError } from "../lib/fetch-job.js";
+import { runAnalysis } from "../lib/analysis.js";
+
+export const analysisRoutes = new Hono<AuthedEnv>();
+analysisRoutes.use(requireUser);
+
+const listFields = {
+  id: analyses.id,
+  jobTitle: analyses.jobTitle,
+  company: analyses.company,
+  jobUrl: analyses.jobUrl,
+  score: analyses.score,
+  verdict: analyses.verdict,
+  status: analyses.status,
+  createdAt: analyses.createdAt,
+};
+
+/** Starts the analysis in the background. Locally the Node server keeps running it. */
+function startInBackground(id: string, resumeText: string) {
+  void runAnalysis(id, resumeText);
+}
+
+async function getResumeText(userId: string, resumeId?: string) {
+  const where = resumeId
+    ? and(eq(resumes.id, resumeId), eq(resumes.userId, userId))
+    : and(eq(resumes.userId, userId), eq(resumes.isDefault, true));
+  const [row] = await db.select({ id: resumes.id, text: resumes.text }).from(resumes).where(where).limit(1);
+  return row;
+}
+
+const createBody = z.object({
+  resumeId: z.string().uuid().optional(),
+  jobUrl: z.string().max(2000).optional(),
+  jobText: z.string().max(30_000).optional(),
+});
+
+// Start a new check
+analysisRoutes.post("/", async (c) => {
+  const parsed = createBody.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: "Something about that request was off. Try again." }, 400);
+  const { resumeId, jobUrl, jobText } = parsed.data;
+  const userId = c.var.userId;
+
+  const resume = await getResumeText(userId, resumeId);
+  if (!resume) return c.json({ error: "Upload a resume first." }, 400);
+
+  // One check at a time per person: a local model can only do one well
+  const running = await db
+    .select({ id: analyses.id })
+    .from(analyses)
+    .where(
+      and(
+        eq(analyses.userId, userId),
+        inArray(analyses.status, ["pending", "matched"]),
+        gt(analyses.createdAt, new Date(Date.now() - 5 * 60_000)),
+      ),
+    )
+    .limit(1);
+  if (running.length) {
+    return c.json({ error: "A check is already running. Wait for it to finish first.", id: running[0].id }, 429);
+  }
+
+  let text = jobText?.trim() ?? "";
+  let title: string | null = null;
+  let url: string | null = jobUrl?.trim() || null;
+  if (text.length < 200) {
+    if (!url) return c.json({ error: "Paste a job link, or the job text (at least a few sentences)." }, 400);
+    try {
+      const job = await fetchJobPost(url);
+      text = job.text;
+      title = job.title;
+      url = job.url;
+    } catch (err) {
+      const message = err instanceof JobFetchError ? err.message : "We couldn't read that page.";
+      return c.json({ error: message, canPaste: true }, 422);
+    }
+  }
+
+  const [row] = await db
+    .insert(analyses)
+    .values({ userId, resumeId: resume.id, jobUrl: url, jobText: text, jobTitle: title })
+    .returning({ id: analyses.id });
+  startInBackground(row.id, resume.text);
+  return c.json({ id: row.id }, 202);
+});
+
+// All checks, newest first
+analysisRoutes.get("/", async (c) => {
+  const rows = await db
+    .select(listFields)
+    .from(analyses)
+    .where(eq(analyses.userId, c.var.userId))
+    .orderBy(desc(analyses.createdAt))
+    .limit(100);
+  return c.json({ analyses: rows });
+});
+
+// One check, with its gaps
+analysisRoutes.get("/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!z.string().uuid().safeParse(id).success) return c.json({ error: "Check not found." }, 404);
+  const [row] = await db
+    .select()
+    .from(analyses)
+    .where(and(eq(analyses.id, id), eq(analyses.userId, c.var.userId)));
+  if (!row) return c.json({ error: "Check not found." }, 404);
+  const gapRows = await db
+    .select({ id: gaps.id, skill: gaps.skill, severity: gaps.severity, status: gaps.status })
+    .from(gaps)
+    .where(eq(gaps.analysisId, id));
+  const { userId: _u, ...rest } = row;
+  return c.json({ analysis: { ...rest, gaps: gapRows } });
+});
+
+// Run a check again (same job, same or another resume)
+analysisRoutes.post("/:id/retry", async (c) => {
+  const id = c.req.param("id");
+  const body = z.object({ resumeId: z.string().uuid().optional() }).safeParse(await c.req.json().catch(() => ({})));
+  const [row] = await db
+    .select()
+    .from(analyses)
+    .where(and(eq(analyses.id, id), eq(analyses.userId, c.var.userId)));
+  if (!row) return c.json({ error: "Check not found." }, 404);
+  const resume = await getResumeText(c.var.userId, body.success ? body.data.resumeId : undefined);
+  if (!resume) return c.json({ error: "Upload a resume first." }, 400);
+  await db.delete(gaps).where(eq(gaps.analysisId, id));
+  await db
+    .update(analyses)
+    .set({ status: "pending", error: null, result: null, score: null, verdict: null, resumeId: resume.id, updatedAt: new Date() })
+    .where(eq(analyses.id, id));
+  startInBackground(id, resume.text);
+  return c.json({ id }, 202);
+});
+
+analysisRoutes.delete("/:id", async (c) => {
+  const [deleted] = await db
+    .delete(analyses)
+    .where(and(eq(analyses.id, c.req.param("id")), eq(analyses.userId, c.var.userId)))
+    .returning({ id: analyses.id });
+  if (!deleted) return c.json({ error: "Check not found." }, 404);
+  return c.json({ ok: true });
+});

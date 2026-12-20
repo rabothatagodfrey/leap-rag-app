@@ -30,6 +30,22 @@ pnpm dev                # http://localhost:8787
 | `GET /api/me` | The signed-in user, or 401 |
 | `GET /api/auth-providers` | Which sign-in methods are on |
 
+## App routes (all need a signed-in user)
+
+| Route | What it does |
+|---|---|
+| `GET/POST /api/resumes` | List, or upload a resume (multipart `file`: PDF, .docx, .txt) |
+| `PATCH /api/resumes/:id/default`, `DELETE /api/resumes/:id` | Set default, delete |
+| `POST /api/jobs/preview` | Read a job post from `{ url }` |
+| `POST /api/analyses` | Start a check: `{ resumeId?, jobUrl?, jobText? }` |
+| `GET /api/analyses`, `GET /api/analyses/:id` | List checks, or one check with its gaps |
+| `POST /api/analyses/:id/retry`, `DELETE /api/analyses/:id` | Re-run, delete |
+| `PATCH /api/gaps/:id` | `{ status: not_started \| learning \| done }` |
+| `GET /api/dashboard` | Stats, recent checks and skills to work on |
+| `DELETE /api/me/data` | Delete all resumes and checks |
+
+A check runs in two phases: **matched** (requirements, score, verdict) and then **done** (resume tips, study plan, interview prep). The score is worked out from the requirements, so the same match always gives the same score.
+
 ## Health checks
 
 | Route | Checks |

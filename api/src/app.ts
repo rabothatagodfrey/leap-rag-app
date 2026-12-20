@@ -7,6 +7,9 @@ import { health } from "./routes/health.js";
 import { me } from "./routes/me.js";
 import { resumeRoutes } from "./routes/resumes.js";
 import { jobRoutes } from "./routes/jobs.js";
+import { analysisRoutes } from "./routes/analyses.js";
+import { gapRoutes } from "./routes/gaps.js";
+import { dashboardRoutes } from "./routes/dashboard.js";
 
 const app = new Hono();
 
@@ -30,6 +33,9 @@ app.get("/api/auth-providers", (c) => c.json(authProviders));
 app.route("/api/me", me);
 app.route("/api/resumes", resumeRoutes);
 app.route("/api/jobs", jobRoutes);
+app.route("/api/analyses", analysisRoutes);
+app.route("/api/gaps", gapRoutes);
+app.route("/api/dashboard", dashboardRoutes);
 app.route("/health", health);
 
 export default app;
