@@ -56,7 +56,7 @@ export function Details() {
   return (
     <section className="px-5 py-24">
       <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div>
+        <div className="min-w-0">
           <p className="text-[15px] font-medium text-muted-foreground">Leap, working for you</p>
           <h2 className="mt-3 max-w-md text-4xl font-extrabold tracking-[-0.03em] lg:text-5xl">
             Details that make it easier.
@@ -68,7 +68,7 @@ export function Details() {
         </div>
 
         {/* Fixed height so the page doesn't shift while items arrive */}
-        <div className="h-[360px] [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] pt-6">
+        <div className="h-[360px] min-w-0 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] pt-6">
           <ArrivingList items={events.map((e) => <EventRow key={e.title} {...e} />)} visible={5} interval={1.8} />
         </div>
       </div>
