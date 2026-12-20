@@ -1,0 +1,484 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import useSWR from "swr";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Check as CheckIcon,
+  CheckCircle2,
+  ChevronDown,
+  CircleDashed,
+  ExternalLink,
+  Hammer,
+  LoaderCircle,
+  MessagesSquare,
+  PenLine,
+  RotateCcw,
+  Trash2,
+  Trophy,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
+import { apiFetch, ApiError } from "@/lib/api";
+import type { Check, Extras, Gap, GapStatus, ReqStatus } from "@/lib/types";
+import { ScoreRing, VerdictChip, timeAgo } from "./score";
+import { cn } from "@/lib/utils";
+
+/* ---------- Progress while the check runs ---------- */
+
+function Progress({ status }: { status: Check["status"] }) {
+  const steps = [
+    { label: "Reading your resume", done: true },
+    { label: "Reading the job post", done: true },
+    { label: "Checking every requirement", done: status !== "pending" },
+    { label: "Writing your study plan and interview prep", done: status === "done" },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  return (
+    <ol className="mt-8 space-y-3 rounded-[32px] bg-white p-6 sm:p-8" aria-live="polite">
+      {steps.map((s, i) => (
+        <li key={s.label} className="flex items-center gap-3">
+          {s.done ? (
+            <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} className="text-mint">
+              <CheckCircle2 className="size-5" />
+            </motion.span>
+          ) : i === current ? (
+            <LoaderCircle className="size-5 animate-spin text-primary" />
+          ) : (
+            <span className="size-5 rounded-full border-2 border-border" />
+          )}
+          <span className={cn("font-medium", !s.done && i !== current && "text-muted-foreground")}>{s.label}</span>
+        </li>
+      ))}
+      <li className="pt-2 text-sm text-muted-foreground">
+        This usually takes under a minute with a local model. You can leave this page; the result is saved.
+      </li>
+    </ol>
+  );
+}
+
+/* ---------- Requirement table ---------- */
+
+const reqStyle: Record<ReqStatus, { icon: LucideIcon; label: string; className: string }> = {
+  match: { icon: CheckCircle2, label: "Match", className: "bg-mint/12 text-[#0f7a4c]" },
+  partial: { icon: CircleDashed, label: "Partly", className: "bg-sun/18 text-[#9a5f00]" },
+  gap: { icon: XCircle, label: "Gap", className: "bg-coral/12 text-[#c42d27]" },
+};
+
+function Requirements({ check }: { check: Check }) {
+  const reqs = check.result?.match?.requirements ?? [];
+  return (
+    <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
+      <h2 className="text-xl font-bold">Requirement by requirement</h2>
+      <ul className="mt-5 space-y-2">
+        {reqs.map((r, i) => {
+          const s = reqStyle[r.status];
+          return (
+            <motion.li
+              key={`${r.requirement}-${i}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.04 }}
+              className="flex items-start gap-3 rounded-2xl bg-cloud px-4 py-3.5"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">
+                  {r.requirement}
+                  {r.importance === "nice" && (
+                    <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground">
+                      nice to have
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{r.evidence}</p>
+              </div>
+              <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-sm font-bold", s.className)}>
+                <s.icon className="size-3.5" />
+                {s.label}
+              </span>
+            </motion.li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/* ---------- Study plan / interview prep / resume tips ---------- */
+
+const stepIcon: Record<Extras["studyPlan"][number]["steps"][number]["type"], LucideIcon> = {
+  course: BookOpen,
+  reading: BookOpen,
+  project: Hammer,
+  practice: Hammer,
+  certificate: Trophy,
+};
+
+const gapStatuses: { value: GapStatus; label: string }[] = [
+  { value: "not_started", label: "Not started" },
+  { value: "learning", label: "Learning" },
+  { value: "done", label: "Done" },
+];
+
+function findGap(gaps: Gap[], skill: string) {
+  const k = skill.trim().toLowerCase();
+  return gaps.find((g) => g.skill.trim().toLowerCase() === k) ?? gaps.find((g) => k.includes(g.skill.toLowerCase()) || g.skill.toLowerCase().includes(k));
+}
+
+function StudyPlan({ check, onGapChange }: { check: Check; onGapChange: (id: string, s: GapStatus) => void }) {
+  const plan = check.result?.extras?.studyPlan ?? [];
+  if (!plan.length) return <p className="text-muted-foreground">No gaps to close for this job. You&apos;re ready to apply.</p>;
+  const totalWeeks = plan.reduce((s, p) => s + p.weeks, 0);
+  return (
+    <div>
+      <p className="text-muted-foreground">
+        About {totalWeeks} week{totalWeeks === 1 ? "" : "s"} to close every gap, most important first. Mark each one as you go.
+      </p>
+      <ol className="mt-5 space-y-3">
+        {plan.map((p, i) => {
+          const gap = findGap(check.gaps, p.skill);
+          return (
+            <li key={`${p.skill}-${i}`} className="rounded-3xl border border-border p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    {i + 1}. About {p.weeks} week{p.weeks === 1 ? "" : "s"}
+                  </p>
+                  <h3 className={cn("mt-0.5 text-lg font-bold", gap?.status === "done" && "text-muted-foreground line-through")}>
+                    {p.skill}
+                  </h3>
+                  <p className="mt-1 text-[15px] text-muted-foreground">{p.why}</p>
+                </div>
+                {gap && (
+                  <div role="radiogroup" aria-label={`Progress on ${p.skill}`} className="flex rounded-full bg-cloud p-1">
+                    {gapStatuses.map((s) => (
+                      <button
+                        key={s.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={gap.status === s.value}
+                        onClick={() => onGapChange(gap.id, s.value)}
+                        className={cn(
+                          "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
+                          gap.status === s.value
+                            ? s.value === "done"
+                              ? "bg-mint text-white"
+                              : "bg-white text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <ul className="mt-4 space-y-2">
+                {p.steps.map((st, j) => {
+                  const Icon = stepIcon[st.type] ?? BookOpen;
+                  return (
+                    <li key={j} className="flex items-center gap-3 rounded-2xl bg-cloud px-4 py-3">
+                      <Icon className="size-4 shrink-0 text-primary" />
+                      <span className="min-w-0 flex-1 text-[15px] font-medium">{st.title}</span>
+                      <span className="shrink-0 text-right text-sm text-muted-foreground">{st.resource}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function InterviewPrep({ extras }: { extras: Extras }) {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div>
+      <ul className="space-y-2">
+        {extras.interviewQuestions.map((q, i) => {
+          const isOpen = open === i;
+          return (
+            <li key={i} className="rounded-3xl border border-border">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-semibold"
+              >
+                {q.question}
+                <ChevronDown className={cn("size-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
+              </button>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="space-y-3 px-5 pb-5">
+                      <p className="text-[15px] text-muted-foreground">
+                        <span className="font-semibold text-foreground">Why they ask: </span>
+                        {q.why}
+                      </p>
+                      <p className="rounded-2xl bg-accent px-4 py-3 text-[15px]">
+                        <span className="font-semibold">How to answer: </span>
+                        {q.answerHint}
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </li>
+          );
+        })}
+      </ul>
+      {extras.askThem.length > 0 && (
+        <div className="mt-6 rounded-3xl bg-cloud p-5">
+          <h3 className="font-bold">Questions to ask them</h3>
+          <ul className="mt-3 space-y-2">
+            {extras.askThem.map((q) => (
+              <li key={q} className="flex gap-2.5 text-[15px]">
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+                {q}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ResumeTips({ extras }: { extras: Extras }) {
+  if (!extras.resumeTips.length) return <p className="text-muted-foreground">Your resume already reads well for this job.</p>;
+  return (
+    <ul className="space-y-3">
+      {extras.resumeTips.map((t, i) => (
+        <li key={i} className="rounded-3xl border border-border p-5">
+          <p className="text-[15px] text-muted-foreground line-through decoration-coral/60">{t.before}</p>
+          <p className="mt-2 text-[17px] font-semibold">{t.after}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t.why}</p>
+        </li>
+      ))}
+      <li className="px-1 text-sm text-muted-foreground">
+        Leap only rewords experience that&apos;s on your resume. It never adds skills you don&apos;t have.
+      </li>
+    </ul>
+  );
+}
+
+type Tab = "plan" | "prep" | "tips";
+
+function NextSteps({ check, onGapChange }: { check: Check; onGapChange: (id: string, s: GapStatus) => void }) {
+  const extras = check.result?.extras;
+  const [tab, setTab] = useState<Tab>(check.verdict === "apply" ? "prep" : "plan");
+  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
+    { id: "plan", label: "Study plan", icon: BookOpen },
+    { id: "prep", label: "Interview prep", icon: MessagesSquare },
+    { id: "tips", label: "Resume tips", icon: PenLine },
+  ];
+  return (
+    <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
+      <h2 className="text-xl font-bold">What to do next</h2>
+      {!extras ? (
+        check.status === "matched" ? (
+          <p className="mt-4 inline-flex items-center gap-2 text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin" /> Writing your study plan, interview prep and resume tips…
+          </p>
+        ) : (
+          <p className="mt-4 text-muted-foreground">{check.error ?? "Nothing to show here yet."}</p>
+        )
+      ) : (
+        <>
+          <div role="tablist" aria-label="Next steps" className="mt-5 inline-flex flex-wrap rounded-full bg-cloud p-1.5">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  "relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] font-semibold transition-colors",
+                  tab === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {tab === t.id && <motion.span layoutId="next-tab" className="absolute inset-0 rounded-full bg-white shadow-sm" />}
+                <t.icon className="relative size-4" />
+                <span className="relative">{t.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-6">
+            {tab === "plan" && <StudyPlan check={check} onGapChange={onGapChange} />}
+            {tab === "prep" && <InterviewPrep extras={extras} />}
+            {tab === "tips" && <ResumeTips extras={extras} />}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Page ---------- */
+
+export function CheckResult() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { data, error, mutate } = useSWR<{ analysis: Check }>(`/analyses/${id}`, {
+    refreshInterval: (d) => (d && (d.analysis.status === "pending" || d.analysis.status === "matched") ? 1500 : 0),
+  });
+  const [working, setWorking] = useState<"retry" | "delete" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const check = data?.analysis;
+
+  async function onGapChange(gapId: string, status: GapStatus) {
+    mutate(
+      (d) => d && { analysis: { ...d.analysis, gaps: d.analysis.gaps.map((g) => (g.id === gapId ? { ...g, status } : g)) } },
+      { revalidate: false },
+    );
+    await apiFetch(`/gaps/${gapId}`, { method: "PATCH", body: JSON.stringify({ status }) }).catch(() => mutate());
+  }
+
+  async function retry() {
+    setWorking("retry");
+    setActionError(null);
+    try {
+      await apiFetch(`/analyses/${id}/retry`, { method: "POST", body: "{}" });
+      await mutate();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Couldn't start the check again.");
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  async function remove() {
+    if (!confirm("Delete this check? Its study plan and progress go too.")) return;
+    setWorking("delete");
+    await apiFetch(`/analyses/${id}`, { method: "DELETE" }).catch(() => null);
+    router.replace("/dashboard");
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-3xl text-center">
+        <h1 className="text-3xl font-extrabold">We couldn&apos;t find that check</h1>
+        <p className="mt-2 text-muted-foreground">{error instanceof ApiError ? error.message : "Try again from your dashboard."}</p>
+        <Link href="/dashboard" className="mt-6 inline-block rounded-full bg-foreground px-6 py-3 font-semibold text-white">
+          Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+  if (!check) {
+    return (
+      <div className="flex justify-center py-20">
+        <LoaderCircle className="size-6 animate-spin text-muted-foreground" aria-label="Loading" />
+      </div>
+    );
+  }
+
+  const match = check.result?.match;
+  const running = check.status === "pending" || check.status === "matched";
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" /> Dashboard
+      </Link>
+
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{check.jobTitle ?? "Checking the job…"}</h1>
+          <p className="mt-1.5 text-muted-foreground">
+            {[check.company, `checked ${timeAgo(check.createdAt)}`].filter(Boolean).join(", ")}
+            {check.jobUrl && (
+              <>
+                {" "}
+                <a href={check.jobUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                  View job post <ExternalLink className="size-3.5" />
+                </a>
+              </>
+            )}
+          </p>
+        </div>
+        {!running && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={retry}
+              disabled={working !== null}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/70 disabled:opacity-60"
+            >
+              {working === "retry" ? <LoaderCircle className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Check again
+            </button>
+            <button
+              type="button"
+              onClick={remove}
+              disabled={working !== null}
+              aria-label="Delete this check"
+              className="inline-flex items-center rounded-full bg-white px-3 py-2.5 text-muted-foreground transition-colors hover:text-[#c42d27] disabled:opacity-60"
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {actionError && (
+        <p role="alert" className="mt-4 rounded-2xl bg-coral/10 px-5 py-3 font-medium text-[#c42d27]">
+          {actionError}
+        </p>
+      )}
+
+      {check.status === "failed" ? (
+        <section className="mt-8 rounded-[32px] bg-white p-6 sm:p-8">
+          <h2 className="text-xl font-bold">This check didn&apos;t finish</h2>
+          <p className="mt-2 text-muted-foreground">{check.error}</p>
+          <button
+            type="button"
+            onClick={retry}
+            disabled={working !== null}
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground disabled:opacity-60"
+          >
+            {working === "retry" ? <LoaderCircle className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Try again
+          </button>
+        </section>
+      ) : !match ? (
+        <Progress status={check.status} />
+      ) : (
+        <>
+          <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-8 flex flex-col gap-5 rounded-[32px] bg-white p-6 sm:flex-row sm:items-center sm:p-8"
+          >
+            <ScoreRing value={check.score} size={112} stroke={10} />
+            <div className="min-w-0">
+              <VerdictChip verdict={check.verdict} className="text-sm" />
+              <p className="mt-3 text-lg leading-relaxed">{match.summary}</p>
+            </div>
+          </motion.section>
+          <Requirements check={check} />
+          <NextSteps check={check} onGapChange={onGapChange} />
+        </>
+      )}
+
+
+      <details className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
+        <summary className="cursor-pointer font-bold">The job post we read</summary>
+        <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground">{check.jobText}</p>
+      </details>
+      {check.model && <p className="mt-4 text-center text-xs text-muted-foreground">Checked with {check.model}</p>}
+    </div>
+  );
+}
