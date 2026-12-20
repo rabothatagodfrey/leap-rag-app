@@ -4,16 +4,34 @@
     "api": {
       "root": "api",
       "framework": "hono",
-      "buildCommand": "pnpm run vercel-build"
+      "buildCommand": "npm run vercel-build",
+      "installCommand": "npx -y pnpm@12.30.1 install --frozen-lockfile"
     },
     "web": {
       "root": "web",
-      "framework": "nextjs"
+      "framework": "nextjs",
+      "installCommand": "npx -y pnpm@12.30.1 install --frozen-lockfile",
+      "buildCommand": "npm run build"
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/health(.*)", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/health(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }
