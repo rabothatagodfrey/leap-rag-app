@@ -1,0 +1,33 @@
+# Leap
+
+Check your CV against any job post. Leap shows where you match and where the gaps are, then gives you a study plan to close them, or interview prep if you're ready.
+
+## Repo layout
+
+```
+leap-rag-app/
+├── web/   Next.js frontend: landing page and app UI   → http://localhost:3000
+└── api/   Hono backend: auth, parsing, AI, history     → http://localhost:8787
+```
+
+## Prerequisites
+
+- Node.js 22+ and pnpm (`corepack enable`, then `corepack prepare pnpm@latest --activate`)
+- PostgreSQL running locally
+- LM Studio with a model loaded and the local server started (port 1234)
+
+## Run both
+
+```bash
+# terminal 1
+cd api && cp .env.example .env && pnpm install && pnpm db:push && pnpm dev
+
+# terminal 2
+cd web && cp .env.example .env.local && pnpm install && pnpm dev
+```
+
+See `web/README.md` and `api/README.md` for details.
+
+## Deploy (Vercel)
+
+Import this repo twice in Vercel: one project with Root Directory `web`, one with Root Directory `api`.
