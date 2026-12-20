@@ -7,7 +7,9 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
+  Briefcase,
   Check as CheckIcon,
   CheckCircle2,
   ChevronDown,
@@ -80,6 +82,7 @@ function Chances({ check }: { check: Check }) {
   const blocking = reqs.filter((r) => r.dealBreaker && r.status !== "match");
   const learnable = reqs.filter((r) => !r.dealBreaker && r.status !== "match");
   const strengths = reqs.filter((r) => r.status === "match" && r.importance === "must");
+  const exp = check.result?.match?.experience;
   return (
     <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -103,7 +106,32 @@ function Chances({ check }: { check: Check }) {
       </div>
 
       <p className="mt-5 text-lg font-semibold leading-snug">{advice[check.verdict]}</p>
-      {check.result?.match?.outlook && <p className="mt-2 text-muted-foreground">{check.result.match.outlook}</p>}
+      {(exp?.chanceReason || check.result?.match?.outlook) && (
+        <p className="mt-2 text-muted-foreground">{exp?.chanceReason || check.result?.match?.outlook}</p>
+      )}
+
+      {exp && (exp.workDone || exp.carriesOver.length > 0) && (
+        <div className="mt-5 rounded-2xl border border-border p-4 sm:p-5">
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <Briefcase className="size-4 text-primary" /> Your experience for this job
+          </p>
+          {exp.workDone && <p className="mt-1.5 text-sm text-muted-foreground">{exp.workDone}</p>}
+          {exp.carriesOver.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {exp.carriesOver.map((c, i) => (
+                <li key={i} className="flex flex-col gap-1 rounded-xl bg-cloud px-3.5 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-2">
+                  <span className="font-semibold">{c.fromWork}</span>
+                  <ArrowRight className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" />
+                  <span className="text-muted-foreground">
+                    <span className="sm:hidden">Helps with: </span>
+                    {c.forJob}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <div className={cn("rounded-2xl p-4", blocking.length ? "bg-coral/8" : "bg-cloud")}>
@@ -132,8 +160,9 @@ function Chances({ check }: { check: Check }) {
         </div>
       </div>
       <p className="mt-4 text-xs text-muted-foreground">
-        An estimate from how well your resume matches this post, not real hiring data. Recruiters, timing and
-        the number of applicants all play a part.
+        {exp
+          ? "An estimate of how a recruiter would see your work experience for this job, not real hiring data. Timing and the number of applicants also play a part."
+          : "An estimate from how well your resume matches this post, not real hiring data. Recruiters, timing and the number of applicants all play a part."}
       </p>
     </section>
   );

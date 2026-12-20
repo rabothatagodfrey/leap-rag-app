@@ -9,6 +9,7 @@ import { extrasSchema, matchSchema, type Match, type Verdict } from "./analysis-
 const system = () => `Today's date is ${new Date().toISOString().slice(0, 10)}. Dates up to today are in the past or present, not typos.
 You are an honest, practical career coach and recruiter based in South Africa.
 You compare a candidate's resume with a job post.
+Judge people the way a good recruiter does: by the work they have actually done and whether it adapts to the new job, not by matching keywords.
 Rules:
 - Only use facts that are in the resume. Never invent experience, skills, dates or qualifications.
 - Be specific and brief. Plain English, no buzzwords.
@@ -18,12 +19,12 @@ Rules:
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[...]` : s);
 
 /**
- * Fit score, chance of hearing back and a recommendation, all worked out from the
- * requirements so the same match always gives the same answer.
- * - Fit: must-haves count double nice-to-haves; match 1, partial 0.5, gap 0.
- * - Chance: starts at the fit (never above 90), is capped hard by a missing
- *   deal-breaker (location, licence, required degree...) and lowered for a partial one.
- *   Learnable gaps only count through the fit.
+ * Fit score, chance of hearing back and a recommendation.
+ * - Fit: from the requirement list. Must-haves count double nice-to-haves; match 1, partial 0.5, gap 0.
+ * - Chance: the AI's recruiter-style judgement of how the candidate's real work experience
+ *   adapts to the job (not keyword matching). Deal-breakers still apply on top: a missing one
+ *   (location, licence, required degree...) caps it hard, a partial one lowers it.
+ *   Older checks without that judgement fall back to a chance worked out from the fit.
  */
 export function scoreMatch(match: Match): { score: number; chance: number; verdict: Verdict } {
   const weight = { must: 1, nice: 0.5 } as const;
@@ -40,9 +41,14 @@ export function scoreMatch(match: Match): { score: number; chance: number; verdi
   const partialBlockers = match.requirements.filter((r) => r.dealBreaker && r.status === "partial").length;
   const mustGaps = match.requirements.filter((r) => r.importance === "must" && r.status === "gap" && !r.dealBreaker).length;
 
-  let chance = Math.min(90, score);
-  chance -= partialBlockers * 10;
-  chance -= Math.max(0, mustGaps - 2) * 5; // many missing must-haves add up, even if learnable
+  const judged = match.experience?.callbackChance;
+  let chance: number;
+  if (typeof judged === "number") {
+    chance = Math.min(90, judged) - partialBlockers * 10;
+  } else {
+    chance = Math.min(90, score) - partialBlockers * 10;
+    chance -= Math.max(0, mustGaps - 2) * 5; // many missing must-haves add up, even if learnable
+  }
   if (blockers > 0) chance = Math.min(chance, 20 - (blockers - 1) * 5);
   chance = Math.max(5, Math.round(chance));
 
@@ -65,9 +71,16 @@ async function runMatch(resume: string, job: string) {
     prompt: `List the requirements in this job post (up to 12, most important first) and check each one against the resume.
 - importance "must" for required items, "nice" for advantageous or nice-to-have items.
 - status "match" if the resume clearly shows it, "partial" if it shows some of it, "gap" if it doesn't.
+- Count real work that adapts, even when the words differ. Doing the same kind of work with a different tool (e.g. Excel reports for Power BI dashboards, MySQL for PostgreSQL) is at least "partial", and "match" when the work clearly covers what the job needs. Years in a related role count toward experience requirements.
 - evidence: a few words from the resume, or what is missing.
 - Include location / right to work as a requirement when the post states where the job is based and the resume shows the candidate is elsewhere.
 - dealBreaker: true ONLY for things that usually get an application rejected at screening (location or right to work, a legally required licence or registration, an explicitly required degree, or experience far below the minimum). Skills and tools that can be learned are never deal-breakers.
+
+Then assess the candidate's experience:
+- workDone: what they have really done at work (tasks, tools, scale, industry, level).
+- carriesOver: up to 5 things they did that would help in this job, even if the post names different tools or titles.
+- callbackChance: as a recruiter, how likely they are to be contacted after applying (5 to 90). Base it mainly on whether their actual experience could do this job: similar work, similar level, transferable skills, how quickly they could close the gaps. Missing keywords alone should not lower it much. A missing deal-breaker means 20 or less. Be honest: most applications to a popular role do not get a reply, so 80+ is only for a very strong, direct fit.
+- chanceReason: one or two sentences explaining that chance.
 
 JOB POST:
 """

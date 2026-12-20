@@ -28,6 +28,33 @@ export const matchSchema = z.object({
     )
     .min(1)
     .max(12),
+  experience: z
+    .object({
+      workDone: z
+        .string()
+        .describe(
+          "Two sentences on what the candidate has actually done at work: kinds of tasks, tools, scale, industry and level of responsibility. Facts from the resume only.",
+        ),
+      carriesOver: z
+        .array(
+          z.object({
+            fromWork: z.string().describe("Something the candidate actually did, in a few words, e.g. 'Built Excel stock reports for 12 stores'"),
+            forJob: z.string().describe("The part of the new job it prepares them for, in a few words"),
+          }),
+        )
+        .max(5)
+        .describe("Experience that adapts to this job, even where the job post uses different words or tools. Empty if nothing carries over."),
+      callbackChance: z
+        .number()
+        .int()
+        .min(5)
+        .max(90)
+        .describe(
+          "As a recruiter: the chance (5 to 90) that this candidate would be contacted after applying, judged mainly on whether their real work experience could do this job — level, kind of work, industry, transferable skills — not on matching keywords. A missing deal-breaker means 20 or less.",
+        ),
+      chanceReason: z.string().describe("One or two sentences explaining the chance, based on their experience"),
+    })
+    .describe("How the candidate's real work experience adapts to this job"),
 });
 
 /** Phase 2: what to do next. */

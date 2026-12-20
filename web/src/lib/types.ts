@@ -26,7 +26,20 @@ export type Requirement = {
   dealBreaker?: boolean;
 };
 
-export type Match = { jobTitle: string; company: string; summary: string; outlook?: string; requirements: Requirement[] };
+export type Experience = {
+  workDone: string;
+  carriesOver: { fromWork: string; forJob: string }[];
+  callbackChance: number;
+  chanceReason: string;
+};
+export type Match = {
+  jobTitle: string;
+  company: string;
+  summary: string;
+  outlook?: string;
+  requirements: Requirement[];
+  experience?: Experience;
+};
 
 export type Extras = {
   resumeTips: { before: string; after: string; why: string }[];
