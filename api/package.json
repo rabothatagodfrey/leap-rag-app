@@ -12,12 +12,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "tsx --env-file=.env scripts/pre-push.ts && drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "vercel-build": "drizzle-kit push --force && tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.109",
     "@hono/node-server": "^2.1.13",
     "@mozilla/readability": "^0.6.0",
+    "@vercel/functions": "^4.0.5",
     "ai": "^7.1.15",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
@@ -35,5 +37,6 @@
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.30.1"
 }

@@ -20,7 +20,7 @@ export const resumes = pgTable(
     name: text("name").notNull(),
     text: text("text").notNull(),
     isDefault: boolean("is_default").default(false).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("resumes_user_idx").on(t.userId)],
 );
@@ -44,8 +44,8 @@ export const analyses = pgTable(
     result: jsonb("result").$type<AnalysisResult>(),
     error: text("error"),
     model: text("model"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("analyses_user_idx").on(t.userId)],
 );
@@ -62,7 +62,7 @@ export const gaps = pgTable(
     skill: text("skill").notNull(),
     severity: text("severity").default("gap").notNull(), // gap | partial
     status: text("status").default("not_started").notNull(), // not_started | learning | done
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("gaps_user_idx").on(t.userId)],
 );

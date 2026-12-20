@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { analyses, gaps, resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
+import { expireStaleChecks } from "../lib/stale.js";
 
 export const dashboardRoutes = new Hono<AuthedEnv>();
 dashboardRoutes.use(requireUser);
@@ -12,6 +13,7 @@ type SkillStatus = "not_started" | "learning" | "done";
 // Everything the dashboard needs in one call
 dashboardRoutes.get("/", async (c) => {
   const userId = c.var.userId;
+  await expireStaleChecks(userId);
   const [checks, gapRows, resumeRows] = await Promise.all([
     db
       .select({

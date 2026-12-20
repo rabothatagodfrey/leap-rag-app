@@ -5,7 +5,9 @@ import { db } from "../db/index.js";
 import { analyses, gaps, resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
 import { fetchJobPost, JobFetchError } from "../lib/fetch-job.js";
+import { waitUntil } from "@vercel/functions";
 import { runAnalysis } from "../lib/analysis.js";
+import { expireStaleChecks } from "../lib/stale.js";
 
 export const analysisRoutes = new Hono<AuthedEnv>();
 analysisRoutes.use(requireUser);
@@ -22,9 +24,12 @@ const listFields = {
   createdAt: analyses.createdAt,
 };
 
-/** Starts the analysis in the background. Locally the Node server keeps running it. */
+/**
+ * Runs the analysis after the response is sent. On Vercel, waitUntil keeps the
+ * function alive until it finishes; locally the Node server keeps running anyway.
+ */
 function startInBackground(id: string, resumeText: string) {
-  void runAnalysis(id, resumeText);
+  waitUntil(runAnalysis(id, resumeText));
 }
 
 async function getResumeText(userId: string, resumeId?: string) {
@@ -51,6 +56,7 @@ analysisRoutes.post("/", async (c) => {
   const resume = await getResumeText(userId, resumeId);
   if (!resume) return c.json({ error: "Upload a resume first." }, 400);
 
+  await expireStaleChecks(userId);
   // One check at a time per person: a local model can only do one well
   const running = await db
     .select({ id: analyses.id })
@@ -106,6 +112,7 @@ analysisRoutes.get("/", async (c) => {
 analysisRoutes.get("/:id", async (c) => {
   const id = c.req.param("id");
   if (!z.string().uuid().safeParse(id).success) return c.json({ error: "Check not found." }, 404);
+  await expireStaleChecks(c.var.userId);
   const [row] = await db
     .select()
     .from(analyses)
