@@ -8,6 +8,7 @@
 */
 
 import {
+  animate,
   AnimatePresence,
   motion,
   useMotionValueEvent,
@@ -219,7 +220,18 @@ function PinnedTour() {
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY;
     const span = el.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (span * (i + 0.5)) / steps.length, behavior: reduce ? "auto" : "smooth" });
+    const target = top + (span * (i + 0.5)) / steps.length;
+    if (reduce) {
+      window.scrollTo({ top: target, behavior: "instant" });
+      return;
+    }
+    // Drive the scroll ourselves: the browser's smooth scroll gets cancelled
+    // part-way when the step text expands and collapses during the jump.
+    animate(window.scrollY, target, {
+      duration: 0.8,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (v) => window.scrollTo({ top: v, behavior: "instant" }),
+    });
   };
 
   const Screen = screens[active];
