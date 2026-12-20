@@ -27,6 +27,14 @@ export function modelOptions() {
     : undefined;
 }
 
+/**
+ * On AI Gateway, Qwen 3.7 thinks before answering unless told not to. That thinking
+ * can use up the answer budget (the same problem we fixed for LM Studio), so turn it off.
+ */
+export function modelReasoning() {
+  return env.AI_PROVIDER === "gateway" ? ("none" as const) : undefined;
+}
+
 export function modelLabel() {
   return env.AI_PROVIDER === "gateway"
     ? `gateway:${env.GATEWAY_MODEL}`

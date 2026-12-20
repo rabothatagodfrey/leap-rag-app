@@ -1,8 +1,9 @@
+import { env } from "../env.js";
 import { generateObject } from "ai";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { analyses, gaps } from "../db/schema.js";
-import { getModel, modelLabel, modelOptions } from "./ai.js";
+import { getModel, modelLabel, modelOptions, modelReasoning } from "./ai.js";
 import { extrasSchema, matchSchema, type Match, type Verdict } from "./analysis-schema.js";
 
 const system = () => `Today's date is ${new Date().toISOString().slice(0, 10)}. Dates up to today are in the past or present, not typos.
@@ -60,6 +61,7 @@ async function runMatch(resume: string, job: string) {
     // Room for the answer, plus thinking if the model does it anyway
     maxOutputTokens: 8000,
     providerOptions: modelOptions(),
+    reasoning: modelReasoning(),
     prompt: `List the requirements in this job post (up to 12, most important first) and check each one against the resume.
 - importance "must" for required items, "nice" for advantageous or nice-to-have items.
 - status "match" if the resume clearly shows it, "partial" if it shows some of it, "gap" if it doesn't.
@@ -91,6 +93,7 @@ async function runExtras(resume: string, match: Match) {
     temperature: 0.3,
     maxOutputTokens: 9000,
     providerOptions: modelOptions(),
+    reasoning: modelReasoning(),
     prompt: `The candidate is applying for: ${match.jobTitle}${match.company ? ` at ${match.company}` : ""}.
 Requirement check:
 ${reqs}
@@ -111,12 +114,25 @@ ${clip(resume, 12_000)}
 
 function friendlyError(err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
+  // Full detail goes to the server log (Vercel: project → Logs) so we can see what really happened
+  console.error("[analysis] failed:", msg, (err as { finishReason?: string })?.finishReason ?? "", err);
+  if (/credit|quota|insufficient|payment|402/i.test(msg)) {
+    return "The AI service has run out of free credits for now. Try again later.";
+  }
+  if (/unauthori[sz]ed|unauthenticated|authentication|OIDC|api key|401|403/i.test(msg)) {
+    return "The app couldn't sign in to the AI service. The site owner needs to check the AI Gateway setup.";
+  }
+  if (/rate limit|429|too many requests/i.test(msg)) {
+    return "The AI service is busy right now. Wait a minute and try again.";
+  }
   if (/ECONNREFUSED|fetch failed|Cannot connect/i.test(msg)) {
     return "Couldn't reach the AI model. If you're running locally, start LM Studio's server with the model loaded.";
   }
   const finish = (err as { finishReason?: string })?.finishReason;
   if (finish === "length") {
-    return "The AI model ran out of room before it finished. In LM Studio, turn off Thinking for the model (or raise its context length), then try again.";
+    return env.AI_PROVIDER === "lmstudio"
+      ? "The AI model ran out of room before it finished. In LM Studio, turn off Thinking for the model (or raise its context length), then try again."
+      : "The AI model ran out of room before it finished. Try again; if it keeps happening, the job post may be very long.";
   }
   if (/No object generated|could not parse|JSON/i.test(msg)) {
     return "The AI model gave an answer we couldn't read. Try again, or use a larger model.";
