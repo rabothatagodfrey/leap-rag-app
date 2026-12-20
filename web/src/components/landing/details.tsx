@@ -67,8 +67,9 @@ export function Details() {
           </p>
         </div>
 
-        {/* Fixed height so the page doesn't shift while items arrive */}
-        <div className="h-[360px] min-w-0 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] pt-6">
+        {/* Fixed height so the page doesn't shift while items arrive. The padding gives the
+            spring overshoot, highlight ring and shadows room so the edges don't clip them. */}
+        <div className="-mx-2 h-[420px] min-w-0 overflow-hidden px-3 pb-6 pt-10 [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_80%,transparent)] sm:-mx-4 sm:px-6">
           <ArrivingList items={events.map((e) => <EventRow key={e.title} {...e} />)} visible={5} interval={1.8} />
         </div>
       </div>
