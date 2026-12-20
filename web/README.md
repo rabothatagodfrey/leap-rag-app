@@ -7,7 +7,7 @@ Next.js frontend for Leap: the landing page and the app UI.
 ## Run locally
 
 ```bash
-cp .env.example .env.local   # points at the API on http://localhost:8787
+cp .env.example .env.local   # API_URL: where leap-api runs (default http://localhost:8787)
 pnpm install
 pnpm dev                     # http://localhost:3000
 ```
@@ -19,3 +19,15 @@ shadcn is already configured (`components.json`, theme in `src/app/globals.css`)
 ```bash
 pnpm dlx shadcn@latest add button card input
 ```
+
+## How it talks to the API
+
+`next.config.ts` forwards every `/api/*` request to leap-api. The browser only ever talks to this web app, so sign-in cookies work the same locally and on Vercel.
+
+## Pages
+
+| Route | What it is |
+|---|---|
+| `/` | Landing page |
+| `/sign-up`, `/sign-in` | Create an account or log in (Better Auth) |
+| `/dashboard` | Signed-in home (redirects to `/sign-in` when logged out) |

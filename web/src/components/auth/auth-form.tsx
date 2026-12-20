@@ -1,0 +1,202 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { signIn, signUp } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
+
+type Mode = "sign-in" | "sign-up";
+
+const copy = {
+  "sign-in": {
+    title: "Welcome back",
+    subtitle: "Log in to see your saved jobs and gaps.",
+    submit: "Log in",
+    switchText: "New to Leap?",
+    switchLink: "Create an account",
+    switchHref: "/sign-up",
+  },
+  "sign-up": {
+    title: "Create your account",
+    subtitle: "Free. Your checks are saved so you can come back any time.",
+    submit: "Create account",
+    switchText: "Already have an account?",
+    switchLink: "Log in",
+    switchHref: "/sign-in",
+  },
+} as const;
+
+function friendlyError(code?: string, message?: string) {
+  switch (code) {
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return "That email and password don't match. Check them and try again.";
+    case "USER_ALREADY_EXISTS":
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return "An account with this email already exists. Log in instead.";
+    case "PASSWORD_TOO_SHORT":
+      return "Use a password with at least 8 characters.";
+    case "INVALID_EMAIL":
+      return "Enter a valid email address.";
+    default:
+      return message ?? "Something went wrong. Try again in a moment.";
+  }
+}
+
+const inputClass =
+  "w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[16px] outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/15";
+
+export function AuthForm({ mode }: { mode: Mode }) {
+  const t = copy[mode];
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<"email" | "google" | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth-providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => setGoogleEnabled(Boolean(p?.google)))
+      .catch(() => setGoogleEnabled(false));
+  }, []);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading("email");
+    const { error } =
+      mode === "sign-up"
+        ? await signUp.email({ name: name.trim(), email: email.trim(), password })
+        : await signIn.email({ email: email.trim(), password });
+    setLoading(null);
+    if (error) {
+      setError(friendlyError(error.code, error.message));
+      return;
+    }
+    router.push("/dashboard");
+    router.refresh();
+  }
+
+  async function onGoogle() {
+    setError(null);
+    setLoading("google");
+    const { error } = await signIn.social({ provider: "google", callbackURL: "/dashboard" });
+    if (error) {
+      setLoading(null);
+      setError(friendlyError(error.code, error.message));
+    }
+  }
+
+  return (
+    <div className="w-full max-w-[420px] rounded-[32px] border border-border bg-white p-7 shadow-[0_30px_80px_-30px_rgba(27,29,36,0.22)] sm:p-9">
+      <h1 className="text-3xl font-extrabold tracking-[-0.03em]">{t.title}</h1>
+      <p className="mt-2 text-muted-foreground">{t.subtitle}</p>
+
+      {googleEnabled && (
+        <>
+          <button
+            type="button"
+            onClick={onGoogle}
+            disabled={loading !== null}
+            className="mt-7 flex w-full items-center justify-center gap-2 rounded-full border border-input bg-white px-5 py-3.5 font-semibold transition-colors hover:bg-cloud disabled:opacity-60"
+          >
+            {loading === "google" && <LoaderCircle className="size-4 animate-spin" />}
+            Continue with Google
+          </button>
+          <div className="my-6 flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            or with email
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+
+      <form onSubmit={onSubmit} className={cn("space-y-4", !googleEnabled && "mt-7")}>
+        {mode === "sign-up" && (
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Your name</span>
+            <input
+              className={inputClass}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
+              placeholder="Thandi Mokoena"
+              required
+            />
+          </label>
+        )}
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">Email</span>
+          <input
+            className={inputClass}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">Password</span>
+          <span className="relative block">
+            <input
+              className={cn(inputClass, "pr-12")}
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+              placeholder={mode === "sign-up" ? "At least 8 characters" : "Your password"}
+              minLength={mode === "sign-up" ? 8 : undefined}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-cloud hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </span>
+        </label>
+
+        <AnimatePresence>
+          {error && (
+            <motion.p
+              role="alert"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden rounded-2xl bg-coral/10 px-4 py-3 text-sm font-medium text-[#c42d27]"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="submit"
+          disabled={loading !== null}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-[17px] font-bold text-primary-foreground shadow-[0_12px_30px_-12px_var(--primary)] transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 disabled:hover:scale-100"
+        >
+          {loading === "email" && <LoaderCircle className="size-4 animate-spin" />}
+          {t.submit}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-[15px] text-muted-foreground">
+        {t.switchText}{" "}
+        <Link href={t.switchHref} className="font-semibold text-primary hover:underline">
+          {t.switchLink}
+        </Link>
+      </p>
+    </div>
+  );
+}
