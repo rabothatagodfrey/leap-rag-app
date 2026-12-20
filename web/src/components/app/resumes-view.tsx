@@ -49,15 +49,16 @@ export function ResumesView() {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.97 }}
-                className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3.5"
+                className="flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3.5 sm:flex-nowrap"
               >
                 <span className="flex size-10 items-center justify-center rounded-xl bg-cloud">
                   <FileText className="size-5" />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{r.name}</p>
+                <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
+                  <p className="break-words font-semibold sm:truncate">{r.name}</p>
                   <p className="text-sm text-muted-foreground">Added {timeAgo(r.createdAt)}</p>
                 </div>
+                <div className="ml-[3.25rem] flex items-center gap-1 sm:ml-0">
                 {r.isDefault ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground">
                     <Star className="size-3 fill-current" /> Default
@@ -81,12 +82,13 @@ export function ResumesView() {
                 >
                   {busy === r.id ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
                 </button>
+                </div>
               </motion.li>
             ))}
           </AnimatePresence>
         </ul>
         <p className="mt-5 text-sm text-muted-foreground">
-          We keep the text of your resume, not the file. It&apos;s never sold or used to train AI.
+          We keep the text of your resume, not the file, and never sell it. It&apos;s sent to Google&apos;s Gemini AI to check your fit, so leave out your ID number and home address.
         </p>
       </div>
     </div>

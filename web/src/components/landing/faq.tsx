@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "What happens to my resume?",
-    a: "We keep the text of your resume so you can see your history. It is never sold or used to train AI models, and you can delete it at any time from your settings.",
+    a: "We keep the text of your resume so you can see your history, and we never sell it. To check your fit, Leap sends your resume and the job post to Google's Gemini AI. On its free plan Google may use what it receives to improve its products, so leave out things like your ID number or home address. You can delete everything at any time in Settings.",
   },
   {
     q: "Will Leap write fake experience into my resume?",

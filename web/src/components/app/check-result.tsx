@@ -167,7 +167,7 @@ function Requirements({ check }: { check: Check }) {
                 <p className="font-semibold">
                   {r.requirement}
                   {r.importance === "nice" && (
-                    <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground">
+                    <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-white px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground">
                       nice to have
                     </span>
                   )}
@@ -264,10 +264,14 @@ function StudyPlan({ check, onGapChange }: { check: Check; onGapChange: (id: str
                 {p.steps.map((st, j) => {
                   const Icon = stepIcon[st.type] ?? BookOpen;
                   return (
-                    <li key={j} className="flex items-center gap-3 rounded-2xl bg-cloud px-4 py-3">
-                      <Icon className="size-4 shrink-0 text-primary" />
-                      <span className="min-w-0 flex-1 text-[15px] font-medium">{st.title}</span>
-                      <span className="shrink-0 text-right text-sm text-muted-foreground">{st.resource}</span>
+                    <li key={j} className="flex items-start gap-3 rounded-2xl bg-cloud px-4 py-3 sm:items-center">
+                      <Icon className="mt-1 size-4 shrink-0 text-primary sm:mt-0" />
+                      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                        <p className="text-[15px] font-medium sm:flex-1">{st.title}</p>
+                        {st.resource && (
+                          <p className="mt-0.5 text-sm text-muted-foreground sm:mt-0 sm:max-w-[45%] sm:text-right">{st.resource}</p>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -363,10 +367,10 @@ type Tab = "plan" | "prep" | "tips";
 function NextSteps({ check, onGapChange }: { check: Check; onGapChange: (id: string, s: GapStatus) => void }) {
   const extras = check.result?.extras;
   const [tab, setTab] = useState<Tab>(check.verdict === "apply" ? "prep" : "plan");
-  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
-    { id: "plan", label: "Study plan", icon: BookOpen },
-    { id: "prep", label: "Interview prep", icon: MessagesSquare },
-    { id: "tips", label: "Resume tips", icon: PenLine },
+  const tabs: { id: Tab; label: string; short: string; icon: LucideIcon }[] = [
+    { id: "plan", label: "Study plan", short: "Study", icon: BookOpen },
+    { id: "prep", label: "Interview prep", short: "Interview", icon: MessagesSquare },
+    { id: "tips", label: "Resume tips", short: "Resume", icon: PenLine },
   ];
   return (
     <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
@@ -381,22 +385,24 @@ function NextSteps({ check, onGapChange }: { check: Check; onGapChange: (id: str
         )
       ) : (
         <>
-          <div role="tablist" aria-label="Next steps" className="mt-5 inline-flex flex-wrap rounded-full bg-cloud p-1.5">
+          <div role="tablist" aria-label="Next steps" className="mt-5 flex w-full rounded-full bg-cloud p-1.5 sm:inline-flex sm:w-auto">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                aria-label={t.label}
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  "relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] font-semibold transition-colors",
+                  "relative inline-flex flex-1 items-center justify-center gap-2 rounded-full px-2 py-2 text-[15px] font-semibold transition-colors sm:flex-none sm:px-4",
                   tab === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {tab === t.id && <motion.span layoutId="next-tab" className="absolute inset-0 rounded-full bg-white shadow-sm" />}
-                <t.icon className="relative size-4" />
-                <span className="relative">{t.label}</span>
+                <t.icon className="relative hidden size-4 sm:block" />
+                <span className="relative sm:hidden">{t.short}</span>
+                <span className="relative hidden sm:inline">{t.label}</span>
               </button>
             ))}
           </div>
@@ -475,9 +481,21 @@ export function CheckResult() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Dashboard
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Dashboard
+        </Link>
+        {!running && (
+          <button
+            type="button"
+            onClick={remove}
+            disabled={working !== null}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-coral/10 hover:text-[#c42d27] disabled:opacity-60"
+          >
+            <Trash2 className="size-4" /> Delete
+          </button>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
@@ -509,15 +527,6 @@ export function CheckResult() {
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/70 disabled:opacity-60"
             >
               {working === "retry" ? <LoaderCircle className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Check again
-            </button>
-            <button
-              type="button"
-              onClick={remove}
-              disabled={working !== null}
-              aria-label="Delete this check"
-              className="inline-flex items-center rounded-full bg-white px-3 py-2.5 text-muted-foreground transition-colors hover:text-[#c42d27] disabled:opacity-60"
-            >
-              <Trash2 className="size-4" />
             </button>
           </div>
         )}

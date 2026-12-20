@@ -26,7 +26,7 @@ const events: {
   { icon: GraduationCap, tone: "plain", title: "Qualification matched", label: "NQF", body: "Your diploma (NQF 6) meets the 'relevant diploma' requirement" },
   { icon: MessagesSquare, tone: "soft", title: "Interview prep ready", label: "Interview", body: "8 likely questions for Bluegum Retail, answered from your experience" },
   { icon: BadgeCheck, tone: "plain", title: "Gap closed", label: "Study plan", body: "AWS Cloud Practitioner marked as done" },
-  { icon: ShieldCheck, tone: "plain", title: "Your data, your call", label: "Privacy", body: "Old resume deleted. Nothing is used to train AI" },
+  { icon: ShieldCheck, tone: "plain", title: "Your data, your call", label: "Privacy", body: "Old resume deleted. Wipe everything any time in Settings" },
 ];
 
 const toneClass: Record<Tone, string> = {
