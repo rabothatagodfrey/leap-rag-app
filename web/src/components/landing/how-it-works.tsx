@@ -225,7 +225,7 @@ function PinnedTour() {
   const Screen = screens[active];
 
   return (
-    <div ref={sectionRef} className="relative h-[300vh]">
+    <div ref={sectionRef} className="relative h-[300vh] [overflow-anchor:none]">
       <div className="sticky top-0 flex h-screen items-center">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[0.9fr_1.1fr] items-center gap-16 px-5">
           <div>
