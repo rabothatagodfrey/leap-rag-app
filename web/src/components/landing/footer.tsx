@@ -17,7 +17,7 @@ export function Footer() {
         </ul>
       </div>
       <p className="mx-auto mt-10 max-w-6xl text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Leap
+        © 2026 Leap
       </p>
     </footer>
   );
