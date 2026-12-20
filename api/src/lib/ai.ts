@@ -1,5 +1,6 @@
 import { gateway } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { google } from "@ai-sdk/google";
 import { env } from "../env.js";
 
 const lmstudio = createOpenAICompatible({
@@ -11,9 +12,9 @@ const lmstudio = createOpenAICompatible({
 
 /** The model used for analysis. Switch with AI_PROVIDER in .env. */
 export function getModel() {
-  return env.AI_PROVIDER === "gateway"
-    ? gateway(env.GATEWAY_MODEL)
-    : lmstudio(env.LMSTUDIO_MODEL);
+  if (env.AI_PROVIDER === "gateway") return gateway(env.GATEWAY_MODEL);
+  if (env.AI_PROVIDER === "google") return google(env.GOOGLE_MODEL);
+  return lmstudio(env.LMSTUDIO_MODEL);
 }
 
 /**
@@ -22,21 +23,22 @@ export function getModel() {
  * and return no answer. We ask LM Studio's chat template to switch it off.
  */
 export function modelOptions() {
-  return env.AI_PROVIDER === "lmstudio"
-    ? { lmstudio: { chat_template_kwargs: { enable_thinking: false } } }
-    : undefined;
+  if (env.AI_PROVIDER === "lmstudio") return { lmstudio: { chat_template_kwargs: { enable_thinking: false } } };
+  // Gemini: a thinking budget of 0 switches thinking off (the generic "none" setting maps to "low")
+  if (env.AI_PROVIDER === "google") return { google: { thinkingConfig: { thinkingBudget: 0 } } };
+  return undefined;
 }
 
 /**
- * On AI Gateway, Qwen 3.7 thinks before answering unless told not to. That thinking
- * can use up the answer budget (the same problem we fixed for LM Studio), so turn it off.
+ * Hosted models (Gemini, Qwen on AI Gateway) think before answering unless told not to.
+ * That thinking can use up the answer budget (the same problem we fixed for LM Studio), so turn it off.
  */
 export function modelReasoning() {
   return env.AI_PROVIDER === "gateway" ? ("none" as const) : undefined;
 }
 
 export function modelLabel() {
-  return env.AI_PROVIDER === "gateway"
-    ? `gateway:${env.GATEWAY_MODEL}`
-    : `lmstudio:${env.LMSTUDIO_MODEL}`;
+  if (env.AI_PROVIDER === "gateway") return `gateway:${env.GATEWAY_MODEL}`;
+  if (env.AI_PROVIDER === "google") return `google:${env.GOOGLE_MODEL}`;
+  return `lmstudio:${env.LMSTUDIO_MODEL}`;
 }

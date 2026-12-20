@@ -116,14 +116,14 @@ function friendlyError(err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
   // Full detail goes to the server log (Vercel: project → Logs) so we can see what really happened
   console.error("[analysis] failed:", msg, (err as { finishReason?: string })?.finishReason ?? "", err);
-  if (/credit|quota|insufficient|payment|402/i.test(msg)) {
+  if (/credit|insufficient|payment|402/i.test(msg)) {
     return "The AI service has run out of free credits for now. Try again later.";
   }
   if (/unauthori[sz]ed|unauthenticated|authentication|OIDC|api key|401|403/i.test(msg)) {
     return "The app couldn't sign in to the AI service. The site owner needs to check the AI Gateway setup.";
   }
-  if (/rate limit|429|too many requests/i.test(msg)) {
-    return "The AI service is busy right now. Wait a minute and try again.";
+  if (/rate limit|429|too many requests|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
+    return "The AI service is busy or has hit its free limit. Wait a minute and try again (if it keeps happening, the daily free limit is used up; it resets tomorrow).";
   }
   if (/ECONNREFUSED|fetch failed|Cannot connect/i.test(msg)) {
     return "Couldn't reach the AI model. If you're running locally, start LM Studio's server with the model loaded.";

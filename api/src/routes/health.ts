@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { generateText } from "ai";
 import { sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { getModel, modelLabel, modelReasoning } from "../lib/ai.js";
+import { getModel, modelLabel, modelOptions, modelReasoning } from "../lib/ai.js";
 
 export const health = new Hono();
 
@@ -28,6 +28,7 @@ health.get("/ai", async (c) => {
       prompt: "Reply with exactly: ok",
       maxOutputTokens: 10,
       reasoning: modelReasoning(),
+      providerOptions: modelOptions(),
     });
     return c.json({ status: "ok", model: modelLabel(), reply: text.trim(), ms: Date.now() - started });
   } catch (err) {

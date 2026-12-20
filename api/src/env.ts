@@ -18,12 +18,19 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
-  // Local development uses LM Studio; on Vercel the default is AI Gateway
-  AI_PROVIDER: z.enum(["lmstudio", "gateway"]).default(process.env.VERCEL ? "gateway" : "lmstudio"),
+  // Local development uses LM Studio; on Vercel the default is Gemini when its key is set, else AI Gateway
+  AI_PROVIDER: z
+    .enum(["lmstudio", "gateway", "google"])
+    .default(
+      process.env.VERCEL ? (process.env.GOOGLE_GENERATIVE_AI_API_KEY ? "google" : "gateway") : "lmstudio",
+    ),
   LMSTUDIO_BASE_URL: z.string().default("http://127.0.0.1:1234/v1"),
   LMSTUDIO_MODEL: z.string().default("qwen/qwen3.5-9b"),
   AI_GATEWAY_API_KEY: z.string().optional(),
   GATEWAY_MODEL: z.string().default("alibaba/qwen3.7-flash"),
+  // Google Gemini (free key from aistudio.google.com). If you hit the daily limit, try gemini-3.5-flash-lite.
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  GOOGLE_MODEL: z.string().default("gemini-3.8-flash"),
 });
 
 export const env = schema.parse(process.env);

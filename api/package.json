@@ -16,6 +16,7 @@
     "vercel-build": "drizzle-kit push --force && tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.146",
     "@ai-sdk/openai-compatible": "^3.0.109",
     "@hono/node-server": "^2.1.13",
     "@mozilla/readability": "^0.6.0",
