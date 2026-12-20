@@ -2,13 +2,30 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { env } from "./env.js";
+import { auth, authProviders } from "./lib/auth.js";
 import { health } from "./routes/health.js";
+import { me } from "./routes/me.js";
 
 const app = new Hono();
 
 app.use(logger());
-app.use("*", cors({ origin: env.WEB_URL, credentials: true }));
+app.use(
+  "/api/*",
+  cors({
+    origin: env.WEB_URL,
+    credentials: true,
+    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  }),
+);
 
+// Better Auth: sign up, sign in, sign out, sessions, Google OAuth
+app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+
+// Which sign-in methods are switched on (the web app uses this to show/hide Google)
+app.get("/api/auth-providers", (c) => c.json(authProviders));
+
+app.route("/api/me", me);
 app.route("/health", health);
 
 export default app;

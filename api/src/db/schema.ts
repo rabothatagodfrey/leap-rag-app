@@ -1,10 +1,15 @@
 import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema.js";
 
-// Better Auth will add the user/session tables; userId links to them later.
+// Better Auth tables (user, session, account, verification).
+// Regenerate with: npx auth@latest generate --config src/lib/auth.ts --output src/db/auth-schema.ts
+export * from "./auth-schema.js";
 
 export const cvs = pgTable("cvs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
   label: text("label"),
   text: text("text").notNull(), // extracted CV text, never the file
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -12,7 +17,9 @@ export const cvs = pgTable("cvs", {
 
 export const analyses = pgTable("analyses", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
   cvId: uuid("cv_id").references(() => cvs.id, { onDelete: "cascade" }),
   jobTitle: text("job_title"),
   company: text("company"),
