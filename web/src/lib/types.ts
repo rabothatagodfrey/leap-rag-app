@@ -52,6 +52,6 @@ export type Check = CheckSummary & {
 
 export type Dashboard = {
   stats: { checks: number; avgScore: number | null; gapsClosed: number; gapsOpen: number; resumes: number };
-  jobs: CheckSummary[];
+  jobs: (CheckSummary & { gaps: Gap[] })[];
   skills: { skill: string; jobs: number; ids: string[]; status: GapStatus }[];
 };

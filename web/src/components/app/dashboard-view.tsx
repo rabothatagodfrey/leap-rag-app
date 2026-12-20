@@ -6,18 +6,15 @@ import { useMemo, useState } from "react";
 import { Building2, CheckCircle2, ChevronRight, Circle, CircleDashed, FileUp, LoaderCircle, Plus, Search } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
-import type { CheckSummary, Dashboard, GapStatus } from "@/lib/types";
+import type { Dashboard, Gap, GapStatus } from "@/lib/types";
 import { ScoreRing, VerdictChip, timeAgo } from "./score";
 import { cn } from "@/lib/utils";
 
-const next: Record<GapStatus, GapStatus> = { not_started: "learning", learning: "done", done: "not_started" };
-const statusLabel: Record<GapStatus, string> = { not_started: "Not started", learning: "Learning", done: "Done" };
+type Job = Dashboard["jobs"][number];
+type Sort = "newest" | "best";
 
-function StatusIcon({ status }: { status: GapStatus }) {
-  if (status === "done") return <CheckCircle2 className="size-5 text-mint" />;
-  if (status === "learning") return <CircleDashed className="size-5 text-primary" />;
-  return <Circle className="size-5 text-muted-foreground/60" />;
-}
+const nextStatus: Record<GapStatus, GapStatus> = { not_started: "learning", learning: "done", done: "not_started" };
+const statusLabel: Record<GapStatus, string> = { not_started: "not started", learning: "learning", done: "done" };
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -28,103 +25,80 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-type Sort = "newest" | "best";
-
-function JobsList({ jobs }: { jobs: CheckSummary[] }) {
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("newest");
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = q
-      ? jobs.filter((j) => `${j.jobTitle ?? ""} ${j.company ?? ""}`.toLowerCase().includes(q))
-      : jobs;
-    return sort === "best" ? [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : list;
-  }, [jobs, query, sort]);
-
+/** One skill to work on. Tap to move it: not started -> learning -> done. */
+function SkillChip({ gap, onChange }: { gap: Gap; onChange: (g: Gap, s: GapStatus) => void }) {
+  const Icon = gap.status === "done" ? CheckCircle2 : gap.status === "learning" ? CircleDashed : Circle;
   return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">
-          Your jobs <span className="text-muted-foreground">({jobs.length})</span>
-        </h2>
-        <div role="radiogroup" aria-label="Sort jobs" className="inline-flex rounded-full bg-white p-1">
-          {(
-            [
-              ["newest", "Newest"],
-              ["best", "Best fit"],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={sort === v}
-              onClick={() => setSort(v)}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
-                sort === v ? "bg-foreground text-white" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {jobs.length > 3 && (
-        <label className="relative mt-4 block">
-          <span className="sr-only">Search by role or company</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by role or company"
-            className="w-full rounded-2xl border border-transparent bg-white py-3 pl-11 pr-4 text-[15px] outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
-          />
-        </label>
+    <button
+      type="button"
+      onClick={() => onChange(gap, nextStatus[gap.status])}
+      aria-label={`${gap.skill}: ${statusLabel[gap.status]}. Tap to mark as ${statusLabel[nextStatus[gap.status]]}.`}
+      className={cn(
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+        gap.status === "done" && "border-mint/30 bg-mint/10 text-[#0f7a4c]",
+        gap.status === "learning" && "border-primary/30 bg-accent text-accent-foreground",
+        gap.status === "not_started" && "border-border bg-white text-foreground hover:border-primary/40",
       )}
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className={cn("truncate", gap.status === "done" && "line-through decoration-1")}>{gap.skill}</span>
+    </button>
+  );
+}
 
-      <ul className="mt-4 overflow-hidden rounded-3xl bg-white">
-        {shown.map((r) => {
-          const running = r.status === "pending" || r.status === "matched";
-          return (
-            <li key={r.id} className="border-b border-border last:border-0">
-              <Link href={`/check/${r.id}`} className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-cloud/60 sm:px-5">
-                {r.status === "failed" ? (
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-[#c42d27]">
-                    Failed
-                  </span>
-                ) : (
-                  <ScoreRing value={r.status === "pending" ? null : r.score} size={48} stroke={5} />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{r.jobTitle ?? "Reading the job post…"}</p>
-                  <p className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
-                    <Building2 className="size-3.5 shrink-0" />
-                    <span className="truncate">{r.company || "Company not listed"}</span>
-                  </p>
-                </div>
-                <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                  {running ? (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                      <LoaderCircle className="size-4 animate-spin" /> Checking
-                    </span>
-                  ) : (
-                    <VerdictChip verdict={r.verdict} />
-                  )}
-                  <span className="text-xs text-muted-foreground">{timeAgo(r.createdAt)}</span>
-                </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-              </Link>
-            </li>
-          );
-        })}
-        {shown.length === 0 && (
-          <li className="px-5 py-8 text-center text-muted-foreground">No jobs match &ldquo;{query}&rdquo;.</li>
+function JobCard({ job, onGapChange }: { job: Job; onGapChange: (g: Gap, s: GapStatus) => void }) {
+  const running = job.status === "pending" || job.status === "matched";
+  const done = job.gaps.filter((g) => g.status === "done").length;
+  return (
+    <li className="rounded-3xl bg-white">
+      <Link href={`/check/${job.id}`} className="group flex items-center gap-4 rounded-3xl p-4 sm:p-5">
+        {job.status === "failed" ? (
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-coral/10 text-xs font-bold text-[#c42d27]">
+            Failed
+          </span>
+        ) : (
+          <ScoreRing value={job.status === "pending" ? null : job.score} />
         )}
-      </ul>
-    </section>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-lg font-bold leading-snug group-hover:text-primary">{job.jobTitle ?? "Reading the job post…"}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Building2 className="size-3.5 shrink-0" />
+            <span className="truncate">{job.company || "Company not listed"}</span>
+            <span className="shrink-0 pl-2 text-muted-foreground/80">{timeAgo(job.createdAt)}</span>
+          </p>
+        </div>
+        {running ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin" /> Checking
+          </span>
+        ) : (
+          <VerdictChip verdict={job.verdict} className="hidden shrink-0 sm:inline" />
+        )}
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
+
+      {job.status !== "failed" && job.status !== "pending" && (
+        <div className="border-t border-border px-4 pb-4 pt-3.5 sm:px-5">
+          {job.gaps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {running ? "Finding the skills to work on…" : "No gaps for this job. You're ready to apply."}
+            </p>
+          ) : (
+            <>
+              <p className="mb-2.5 text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">Skills to work on</span>{" "}
+                {done > 0 ? `(${done} of ${job.gaps.length} done)` : "(tap one to mark it learning, then done)"}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {job.gaps.map((g) => (
+                  <SkillChip key={g.id} gap={g} onChange={onGapChange} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -134,20 +108,29 @@ export function DashboardView() {
     // Keep refreshing while a check is still running
     refreshInterval: (d) => (d?.jobs.some((r) => r.status === "pending" || r.status === "matched") ? 2000 : 0),
   });
-  const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("newest");
   const firstName = session?.user.name.split(" ")[0] ?? "";
 
-  async function cycle(skill: Dashboard["skills"][number]) {
-    const status = next[skill.status];
-    setBusy(skill.skill);
-    // Optimistic: show the new status straight away
+  const jobs = useMemo(() => {
+    const all = data?.jobs ?? [];
+    const q = query.trim().toLowerCase();
+    const list = q ? all.filter((j) => `${j.jobTitle ?? ""} ${j.company ?? ""}`.toLowerCase().includes(q)) : all;
+    return sort === "best" ? [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : list;
+  }, [data, query, sort]);
+
+  async function onGapChange(gap: Gap, status: GapStatus) {
+    // Show the change straight away, then save it
     mutate(
-      (d) => d && { ...d, skills: d.skills.map((s) => (s.skill === skill.skill ? { ...s, status } : s)) },
+      (d) =>
+        d && {
+          ...d,
+          jobs: d.jobs.map((j) => ({ ...j, gaps: j.gaps.map((g) => (g.id === gap.id ? { ...g, status } : g)) })),
+        },
       { revalidate: false },
     );
-    await Promise.all(skill.ids.map((id) => apiFetch(`/gaps/${id}`, { method: "PATCH", body: JSON.stringify({ status }) })));
-    await mutate();
-    setBusy(null);
+    await apiFetch(`/gaps/${gap.id}`, { method: "PATCH", body: JSON.stringify({ status }) }).catch(() => null);
+    mutate();
   }
 
   return (
@@ -176,7 +159,7 @@ export function DashboardView() {
           </h2>
           <p className="mx-auto mt-2 max-w-md text-muted-foreground">
             {data.stats.resumes
-              ? "Paste a job link and Leap checks every requirement against your resume."
+              ? "Paste a job link or description and Leap checks every requirement against your resume."
               : "Add your resume and a job link. Leap checks every requirement and shows what to work on."}
           </p>
           <Link
@@ -194,43 +177,63 @@ export function DashboardView() {
             <Stat value={String(data.stats.checks)} label={data.stats.checks === 1 ? "job checked" : "jobs checked"} />
             <Stat value={data.stats.avgScore != null ? `${data.stats.avgScore}%` : "–"} label="average fit" />
             <Stat value={String(data.stats.gapsOpen)} label="skills to work on" />
-            <Stat value={String(data.stats.gapsClosed)} label="gaps closed" />
+            <Stat value={String(data.stats.gapsClosed)} label="skills done" />
           </div>
 
-          <div className="mt-10 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-            <JobsList jobs={data.jobs} />
-
-            <section>
-              <h2 className="text-xl font-bold">Skills to work on</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Tap a skill to mark it as learning, then done.</p>
-              {data.skills.length === 0 ? (
-                <p className="mt-4 rounded-3xl bg-white p-5 text-muted-foreground">
-                  No gaps yet. Nice. Check more jobs to see what to learn next.
-                </p>
-              ) : (
-                <ul className="mt-4 overflow-hidden rounded-3xl bg-white">
-                  {data.skills.map((s) => (
-                    <li key={s.skill} className="border-b border-border last:border-0">
-                      <button
-                        type="button"
-                        onClick={() => cycle(s)}
-                        disabled={busy === s.skill}
-                        className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-cloud/60"
-                      >
-                        <StatusIcon status={s.status} />
-                        <span className={cn("min-w-0 flex-1 truncate font-medium", s.status === "done" && "text-muted-foreground line-through")}>
-                          {s.skill}
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {s.jobs > 1 ? `${s.jobs} jobs` : statusLabel[s.status]}
-                        </span>
-                      </button>
-                    </li>
+          <section className="mt-10">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">
+                Your jobs <span className="text-muted-foreground">({data.jobs.length})</span>
+              </h2>
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                {data.jobs.length > 3 && (
+                  <label className="relative w-full sm:w-72">
+                    <span className="sr-only">Search by role or company</span>
+                    <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search by role or company"
+                      className="w-full rounded-full border border-transparent bg-white py-2.5 pl-11 pr-4 text-[15px] outline-none focus:border-primary focus:ring-4 focus:ring-primary/15"
+                    />
+                  </label>
+                )}
+                <div role="radiogroup" aria-label="Sort jobs" className="inline-flex rounded-full bg-white p-1">
+                  {(
+                    [
+                      ["newest", "Newest"],
+                      ["best", "Best fit"],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={sort === v}
+                      onClick={() => setSort(v)}
+                      className={cn(
+                        "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                        sort === v ? "bg-foreground text-white" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {label}
+                    </button>
                   ))}
-                </ul>
+                </div>
+              </div>
+            </div>
+
+            <ul className="mt-5 space-y-3">
+              {jobs.map((j) => (
+                <JobCard key={j.id} job={j} onGapChange={onGapChange} />
+              ))}
+              {jobs.length === 0 && (
+                <li className="rounded-3xl bg-white px-5 py-10 text-center text-muted-foreground">
+                  No jobs match &ldquo;{query}&rdquo;.
+                </li>
               )}
-            </section>
-          </div>
+            </ul>
+          </section>
         </>
       )}
     </div>

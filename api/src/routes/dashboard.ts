@@ -27,7 +27,7 @@ dashboardRoutes.get("/", async (c) => {
       .where(eq(analyses.userId, userId))
       .orderBy(desc(analyses.createdAt)),
     db
-      .select({ id: gaps.id, skill: gaps.skill, status: gaps.status, analysisId: gaps.analysisId })
+      .select({ id: gaps.id, skill: gaps.skill, status: gaps.status, severity: gaps.severity, analysisId: gaps.analysisId })
       .from(gaps)
       .where(eq(gaps.userId, userId)),
     db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, userId)),
@@ -66,7 +66,13 @@ dashboardRoutes.get("/", async (c) => {
       gapsOpen: gapRows.filter((g) => g.status !== "done").length,
       resumes: resumeRows.length,
     },
-    jobs: checks.slice(0, 200),
+    // Each job with its own skills to work on
+    jobs: checks.slice(0, 200).map((j) => ({
+      ...j,
+      gaps: gapRows
+        .filter((g) => g.analysisId === j.id)
+        .map(({ analysisId: _a, ...g }) => g),
+    })),
     skills: skillList,
   });
 });
