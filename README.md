@@ -1,6 +1,6 @@
 # Leap
 
-Check your CV against any job post. Leap shows where you match and where the gaps are, then gives you a study plan to close them, or interview prep if you're ready.
+Check your resume against any job post. Leap shows where you match and where the gaps are, then gives you a study plan to close them, or interview prep if you're ready.
 
 ## Repo layout
 

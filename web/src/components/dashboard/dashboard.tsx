@@ -83,7 +83,7 @@ export function Dashboard() {
           </span>
           <h2 className="mt-5 text-2xl font-bold">No jobs checked yet</h2>
           <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-            Add your CV and a job link to see how well you match. Checking jobs
+            Add your resume and a job link to see how well you match. Checking jobs
             arrives in the next update.
           </p>
           <button

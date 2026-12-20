@@ -11,7 +11,7 @@ const figtree = Figtree({
 export const metadata: Metadata = {
   title: "Leap: see if you fit the role",
   description:
-    "Check your CV against any job post. See where you match, close your gaps with a study plan, or prepare for the interview.",
+    "Check your resume against any job post. See where you match, close your gaps with a study plan, or prepare for the interview.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

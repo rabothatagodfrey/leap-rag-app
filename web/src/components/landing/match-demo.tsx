@@ -12,7 +12,7 @@ const rows: { need: string; evidence: string; status: Status }[] = [
   { need: "Power BI dashboards", evidence: "Built the monthly sales dashboard", status: "match" },
   { need: "Python with pandas", evidence: "One university project", status: "partial" },
   { need: "Presenting to managers", evidence: "Weekly stock reviews with store leads", status: "match" },
-  { need: "AWS cloud certificate", evidence: "Not on your CV", status: "gap" },
+  { need: "AWS cloud certificate", evidence: "Not on your resume", status: "gap" },
 ];
 
 const statusStyle: Record<Status, { label: string; className: string }> = {
@@ -93,7 +93,7 @@ export function MatchDemo() {
       <div className="rounded-[28px] border border-border bg-white p-5 shadow-[0_30px_80px_-30px_rgba(27,29,36,0.25)] sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-muted-foreground">Checking your CV against</p>
+            <p className="text-sm text-muted-foreground">Checking your resume against</p>
             <p className="mt-0.5 text-lg font-bold">Junior Data Analyst, Bluegum Retail</p>
           </div>
           <ScoreRing value={score} />

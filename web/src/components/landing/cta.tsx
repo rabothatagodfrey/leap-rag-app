@@ -16,7 +16,7 @@ export function Cta() {
           href="/sign-up"
           className="mt-9 inline-block rounded-full bg-white px-8 py-4 text-[17px] font-bold text-foreground transition-transform hover:scale-[1.03] active:scale-[0.98]"
         >
-          Check my CV for free
+          Check my resume for free
         </Link>
       </div>
     </section>

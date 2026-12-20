@@ -7,18 +7,18 @@ import { Plus } from "lucide-react";
 const faqs = [
   {
     q: "Is Leap free?",
-    a: "Yes. You can check your CV against jobs for free while we're in early access.",
+    a: "Yes. You can check your resume against jobs for free while we're in early access.",
   },
   {
     q: "Which job sites work?",
     a: "Most job boards and company career pages work. Some sites, like LinkedIn, block automatic reading. For those, copy the job text and paste it in.",
   },
   {
-    q: "What happens to my CV?",
-    a: "We keep the text of your CV so you can see your history. It is never sold or used to train AI models, and you can delete it at any time from your settings.",
+    q: "What happens to my resume?",
+    a: "We keep the text of your resume so you can see your history. It is never sold or used to train AI models, and you can delete it at any time from your settings.",
   },
   {
-    q: "Will Leap write fake experience into my CV?",
+    q: "Will Leap write fake experience into my resume?",
     a: "No. Leap only suggests better ways to describe experience you actually have. If something is missing, it goes into your study plan instead.",
   },
   {

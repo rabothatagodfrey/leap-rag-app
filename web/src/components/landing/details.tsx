@@ -3,9 +3,9 @@ import { ArrivingList } from "@/components/arriving-list";
 const details = [
   { emoji: "🗂️", tint: "bg-[#eef1ff]", title: "Every role in one place", body: "Your past checks are saved, so you can compare jobs and come back any time." },
   { emoji: "📈", tint: "bg-[#e6f7ef]", title: "Watch your score grow", body: "Mark gaps as learning or done and see how close you are to each role." },
-  { emoji: "✍️", tint: "bg-[#fff4de]", title: "Honest CV tips", body: "Better wording for experience you really have. Leap never invents skills." },
+  { emoji: "✍️", tint: "bg-[#fff4de]", title: "Honest resume tips", body: "Better wording for experience you really have. Leap never invents skills." },
   { emoji: "🇿🇦", tint: "bg-[#e6f7ef]", title: "Made for South Africa", body: "Understands NQF levels, learnerships and local job boards." },
-  { emoji: "🔒", tint: "bg-[#ffecea]", title: "Your CV stays yours", body: "Never sold or used to train AI. Delete everything with one click." },
+  { emoji: "🔒", tint: "bg-[#ffecea]", title: "Your resume stays yours", body: "Never sold or used to train AI. Delete everything with one click." },
   { emoji: "⚡", tint: "bg-[#fff4de]", title: "Answers in about a minute", body: "No forms to fill in. Upload, paste, done." },
 ];
 

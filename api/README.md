@@ -1,6 +1,6 @@
 # Leap — api
 
-Hono backend for Leap: auth, CV and job parsing, AI analysis, and history.
+Hono backend for Leap: auth, resume and job parsing, AI analysis, and history.
 
 **Stack:** Hono · Node · TypeScript · Drizzle ORM + Postgres · Vercel AI SDK (LM Studio locally, AI Gateway in production)
 

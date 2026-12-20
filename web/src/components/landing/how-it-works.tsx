@@ -1,7 +1,7 @@
 const steps = [
   {
     emoji: "📄",
-    title: "Add your CV",
+    title: "Add your resume",
     body: "Upload a PDF or Word file. Leap reads your experience, skills and qualifications.",
   },
   {
@@ -12,7 +12,7 @@ const steps = [
   {
     emoji: "✅",
     title: "Get your answer",
-    body: "Every requirement is checked against your CV, with a fit score and a clear verdict.",
+    body: "Every requirement is checked against your resume, with a fit score and a clear verdict.",
   },
 ];
 

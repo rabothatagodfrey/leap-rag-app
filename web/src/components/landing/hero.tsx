@@ -17,7 +17,7 @@ export function Hero() {
           <Ink mark="underline">before you apply</Ink>.
         </InkHeadline>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          Add your CV and a job link. Leap checks every requirement against
+          Add your resume and a job link. Leap checks every requirement against
           your experience, shows what&apos;s missing, and helps you close the
           gap or get ready for the interview.
         </p>
@@ -26,7 +26,7 @@ export function Hero() {
             href="/sign-up"
             className="w-full rounded-full bg-primary px-8 py-4 text-[17px] font-bold text-primary-foreground shadow-[0_12px_30px_-10px_var(--primary)] transition-transform hover:scale-[1.03] active:scale-[0.98] sm:w-auto"
           >
-            Check my CV for free
+            Check my resume for free
           </Link>
           <a
             href="#how-it-works"
