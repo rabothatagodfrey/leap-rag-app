@@ -24,14 +24,23 @@ export type Requirement = {
   status: ReqStatus;
   evidence: string;
   dealBreaker?: boolean;
+  kind?: "skill" | "experience" | "qualification" | "other";
+  proof?: Proof;
 };
 
+export type Proof = "proven" | "used" | "listed" | "missing";
+
 export type Experience = {
-  workDone: string;
+  level?: number;
+  reason?: string;
   carriesOver: { fromWork: string; forJob: string }[];
-  callbackChance: number;
-  chanceReason: string;
+  // Older checks
+  workDone?: string;
+  callbackChance?: number;
+  chanceReason?: string;
 };
+export type Impact = { level: number; reason: string; examples: string[] };
+export type Breakdown = { skills: number; experience: number; impact: number };
 export type Match = {
   jobTitle: string;
   company: string;
@@ -39,10 +48,20 @@ export type Match = {
   outlook?: string;
   requirements: Requirement[];
   experience?: Experience;
+  impact?: Impact;
+};
+
+export type ResumeAdvice = {
+  summary: string;
+  bullets: { before: string; after: string; addNumber: string }[];
+  keywords: { word: string; youHave: string }[];
+  layout: string[];
+  local: string[];
 };
 
 export type Extras = {
-  resumeTips: { before: string; after: string; why: string }[];
+  resume?: ResumeAdvice;
+  resumeTips?: { before: string; after: string; why: string }[]; // older checks
   studyPlan: {
     skill: string;
     why: string;
@@ -59,7 +78,7 @@ export type Check = CheckSummary & {
   jobUrl: string | null;
   jobText: string;
   resumeId: string | null;
-  result: { match?: Match; extras?: Extras } | null;
+  result: { match?: Match; extras?: Extras; breakdown?: Breakdown } | null;
   error: string | null;
   model: string | null;
   gaps: Gap[];

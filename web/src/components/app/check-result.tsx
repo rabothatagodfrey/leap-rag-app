@@ -14,22 +14,26 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleDashed,
+  Copy,
   ExternalLink,
+  Hammer,
+  Hash,
+  LayoutList,
+  LoaderCircle,
+  MapPin,
+  MessagesSquare,
+  PenLine,
+  Plus,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
-  Hammer,
-  LoaderCircle,
-  MessagesSquare,
-  Plus,
-  PenLine,
-  RotateCcw,
   Trash2,
   Trophy,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { Check, Extras, Gap, GapStatus, ReqStatus } from "@/lib/types";
+import type { Check, Extras, Gap, GapStatus, Proof, ReqStatus, Requirement, ResumeAdvice } from "@/lib/types";
 import { ScoreRing, VerdictChip, chanceBand, timeAgo } from "./score";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +74,7 @@ function Progress({ status }: { status: Check["status"] }) {
 
 const advice: Record<NonNullable<Check["verdict"]>, string> = {
   apply: "Apply now. You meet what they ask for.",
-  apply_with_gaps: "Apply now. Your gaps can be learned, so mention you're working on them, and use the resume tips.",
+  apply_with_gaps: "Apply now. Your gaps can be learned, so mention you're working on them, and use the Stand out tips below.",
   worth_a_try: "Worth a try. You're not the obvious pick, but nothing rules you out. Tailor your resume and apply.",
   not_yet: "Not yet. Close the blocking gaps first, or look for a similar role that fits better.",
 };
@@ -83,6 +87,7 @@ function Chances({ check }: { check: Check }) {
   const learnable = reqs.filter((r) => !r.dealBreaker && r.status !== "match");
   const strengths = reqs.filter((r) => r.status === "match" && r.importance === "must");
   const exp = check.result?.match?.experience;
+  const breakdown = check.result?.breakdown;
   return (
     <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -110,7 +115,9 @@ function Chances({ check }: { check: Check }) {
         <p className="mt-2 text-muted-foreground">{exp?.chanceReason || check.result?.match?.outlook}</p>
       )}
 
-      {exp && (exp.workDone || exp.carriesOver.length > 0) && (
+      {breakdown && <ChanceBreakdown check={check} />}
+
+      {exp && !breakdown && (exp.workDone || exp.carriesOver.length > 0) && (
         <div className="mt-5 rounded-2xl border border-border p-4 sm:p-5">
           <p className="flex items-center gap-1.5 text-sm font-bold">
             <Briefcase className="size-4 text-primary" /> Your experience for this job
@@ -160,7 +167,9 @@ function Chances({ check }: { check: Check }) {
         </div>
       </div>
       <p className="mt-4 text-xs text-muted-foreground">
-        {exp
+        {breakdown
+          ? "Worked out from your skills (50%), experience (30%) and results (20%), as shown on your resume. An estimate, not real hiring data: timing and the number of applicants also play a part."
+          : exp
           ? "An estimate of how a recruiter would see your work experience for this job, not real hiring data. Timing and the number of applicants also play a part."
           : "An estimate from how well your resume matches this post, not real hiring data. Recruiters, timing and the number of applicants all play a part."}
       </p>
@@ -168,7 +177,99 @@ function Chances({ check }: { check: Check }) {
   );
 }
 
+function skillsReason(reqs: Requirement[]) {
+  const skills = reqs.filter((r) => r.kind === "skill" && r.proof);
+  if (!skills.length) return "Based on how many requirements you meet.";
+  const n = (p: Proof) => skills.filter((r) => r.proof === p).length;
+  const parts = [
+    n("proven") && `${n("proven")} proven with results`,
+    n("used") && `${n("used")} used at work`,
+    n("listed") && `${n("listed")} only listed`,
+    n("missing") && `${n("missing")} missing`,
+  ].filter(Boolean);
+  return `Of ${skills.length} skills this job asks for: ${parts.join(", ")}.`;
+}
+
+function ChanceBreakdown({ check }: { check: Check }) {
+  const b = check.result?.breakdown;
+  const m = check.result?.match;
+  if (!b || !m) return null;
+  const rows = [
+    { name: "Skills", weight: 50, value: b.skills, reason: skillsReason(m.requirements) },
+    { name: "Experience", weight: 30, value: b.experience, reason: m.experience?.reason ?? "" },
+    { name: "Results", weight: 20, value: b.impact, reason: m.impact?.reason ?? "" },
+  ];
+  const carries = m.experience?.carriesOver ?? [];
+  const wins = m.impact?.examples ?? [];
+  return (
+    <div className="mt-5 rounded-2xl border border-border p-4 sm:p-5">
+      <p className="text-sm font-bold">What your chance is based on</p>
+      <ul className="mt-3 space-y-4">
+        {rows.map((r) => (
+          <li key={r.name}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[15px] font-semibold">
+                {r.name} <span className="text-xs font-medium text-muted-foreground">{r.weight}% of the chance</span>
+              </p>
+              <p className="text-sm font-bold tabular-nums">{r.value}%</p>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cloud" aria-hidden>
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${r.value}%` }}
+                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                className="h-full rounded-full bg-primary"
+              />
+            </div>
+            {r.reason && <p className="mt-1.5 text-sm text-muted-foreground">{r.reason}</p>}
+          </li>
+        ))}
+      </ul>
+      {(carries.length > 0 || wins.length > 0) && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {carries.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-bold">
+                <Briefcase className="size-4 text-primary" /> Work that carries over
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {carries.map((c, i) => (
+                  <li key={i} className="rounded-xl bg-cloud px-3.5 py-2.5 text-sm">
+                    <span className="font-semibold">{c.fromWork}</span>
+                    <span className="block text-muted-foreground">Helps with: {c.forJob}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {wins.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-bold">
+                <Trophy className="size-4 text-[#9a5f00]" /> Your strongest results
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {wins.map((w, i) => (
+                  <li key={i} className="rounded-xl bg-sun/12 px-3.5 py-2.5 text-sm font-semibold">
+                    {w}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------- Requirement table ---------- */
+
+const proofLabel: Record<Proof, { label: string; className: string }> = {
+  proven: { label: "Proven with results", className: "bg-mint/12 text-[#0f7a4c]" },
+  used: { label: "Used at work", className: "bg-primary/10 text-primary" },
+  listed: { label: "Only listed", className: "bg-sun/18 text-[#9a5f00]" },
+  missing: { label: "Not on your resume", className: "bg-coral/10 text-[#c42d27]" },
+};
 
 const reqStyle: Record<ReqStatus, { icon: LucideIcon; label: string; className: string }> = {
   match: { icon: CheckCircle2, label: "Match", className: "bg-mint/12 text-[#0f7a4c]" },
@@ -207,6 +308,16 @@ function Requirements({ check }: { check: Check }) {
                   )}
                 </p>
                 <p className="mt-0.5 text-sm text-muted-foreground">{r.evidence}</p>
+                {r.kind === "skill" && r.proof && (
+                  <span
+                    className={cn(
+                      "mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold",
+                      proofLabel[r.proof].className,
+                    )}
+                  >
+                    {proofLabel[r.proof].label}
+                  </span>
+                )}
               </div>
               <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-sm font-bold", s.className)}>
                 <s.icon className="size-3.5" />
@@ -373,8 +484,111 @@ function InterviewPrep({ extras }: { extras: Extras }) {
   );
 }
 
+function StandOut({ advice }: { advice: ResumeAdvice }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(advice.summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked: the text is still on screen to copy by hand */
+    }
+  };
+  const heading = "text-[15px] font-bold";
+  return (
+    <div className="space-y-7">
+      {advice.summary && (
+        <section>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className={heading}>A profile for the top of your resume</h3>
+            <button
+              type="button"
+              onClick={copy}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-cloud px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-accent"
+            >
+              {copied ? <CheckIcon className="size-4 text-[#0f7a4c]" /> : <Copy className="size-4" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <p className="mt-2 rounded-2xl bg-cloud p-4 text-[15px] leading-relaxed">{advice.summary}</p>
+        </section>
+      )}
+
+      {advice.bullets.length > 0 && (
+        <section>
+          <h3 className={heading}>Stronger lines</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Lead with the skill, end with the result.</p>
+          <ul className="mt-3 space-y-3">
+            {advice.bullets.map((t, i) => (
+              <li key={i} className="rounded-2xl border border-border p-4">
+                <p className="text-sm text-muted-foreground line-through decoration-coral/60">{t.before}</p>
+                <p className="mt-1.5 text-[15px] font-semibold">{t.after}</p>
+                {t.addNumber && (
+                  <p className="mt-2 inline-flex items-start gap-1.5 rounded-xl bg-sun/12 px-2.5 py-1.5 text-sm text-[#7a4b00]">
+                    <Hash className="mt-0.5 size-3.5 shrink-0" />
+                    <span>Add a number: {t.addNumber}</span>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {advice.keywords.length > 0 && (
+        <section>
+          <h3 className={heading}>Use the job post&apos;s words</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Many companies filter resumes by keywords. You have these skills, but call them something else.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {advice.keywords.map((k, i) => (
+              <li key={i} className="rounded-2xl bg-primary/8 px-3 py-2 text-sm">
+                <span className="font-semibold text-primary">{k.word}</span>
+                <span className="text-muted-foreground"> instead of “{k.youHave}”</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {advice.layout.length > 0 && (
+        <section>
+          <h3 className={heading}>Order and layout</h3>
+          <ul className="mt-2 space-y-1.5">
+            {advice.layout.map((l, i) => (
+              <li key={i} className="flex gap-2 text-[15px]">
+                <LayoutList className="mt-1 size-4 shrink-0 text-primary" /> {l}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {advice.local.length > 0 && (
+        <section>
+          <h3 className={heading}>South African tips</h3>
+          <ul className="mt-2 space-y-1.5">
+            {advice.local.map((l, i) => (
+              <li key={i} className="flex gap-2 text-[15px]">
+                <MapPin className="mt-1 size-4 shrink-0 text-primary" /> {l}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p className="text-sm text-muted-foreground">
+        Leap only rewords what&apos;s on your resume. It never adds skills, numbers or jobs you don&apos;t have.
+      </p>
+    </div>
+  );
+}
+
 function ResumeTips({ extras }: { extras: Extras }) {
-  if (!extras.resumeTips.length) return <p className="text-muted-foreground">Your resume already reads well for this job.</p>;
+  if (extras.resume) return <StandOut advice={extras.resume} />;
+  if (!extras.resumeTips?.length) return <p className="text-muted-foreground">Your resume already reads well for this job.</p>;
   return (
     <ul className="space-y-3">
       {extras.resumeTips.map((t, i) => (
@@ -399,7 +613,7 @@ function NextSteps({ check, onGapChange }: { check: Check; onGapChange: (id: str
   const tabs: { id: Tab; label: string; short: string; icon: LucideIcon }[] = [
     { id: "plan", label: "Study plan", short: "Study", icon: BookOpen },
     { id: "prep", label: "Interview prep", short: "Interview", icon: MessagesSquare },
-    { id: "tips", label: "Resume tips", short: "Resume", icon: PenLine },
+    { id: "tips", label: "Make your resume stand out", short: "Stand out", icon: PenLine },
   ];
   return (
     <section className="mt-6 rounded-[32px] bg-white p-6 sm:p-8">
@@ -407,7 +621,7 @@ function NextSteps({ check, onGapChange }: { check: Check; onGapChange: (id: str
       {!extras ? (
         check.status === "matched" ? (
           <p className="mt-4 inline-flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" /> Writing your study plan, interview prep and resume tips…
+            <LoaderCircle className="size-4 animate-spin" /> Writing your study plan, interview prep and resume advice…
           </p>
         ) : (
           <p className="mt-4 text-muted-foreground">{check.error ?? "Nothing to show here yet."}</p>
