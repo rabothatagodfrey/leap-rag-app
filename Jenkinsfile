@@ -71,8 +71,8 @@ pipeline {
                 expression { env.GIT_BRANCH == 'origin/main' }
             }
             steps {
-                sh 'curl -fsS --retry 5 --retry-delay 5 https://YOUR-LEAP-URL/health'
-                sh 'curl -fsS --retry 5 --retry-delay 5 https://YOUR-LEAP-URL/health/db'
+                sh 'curl -fsS --retry 5 --retry-delay 5 https://https://leap-rag-app.vercel.app/health'
+                sh 'curl -fsS --retry 5 --retry-delay 5 https://leap-rag-app.vercel.app/health/db'
             }
         }
     }
