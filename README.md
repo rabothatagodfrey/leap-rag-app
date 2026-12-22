@@ -38,3 +38,6 @@ See `web/README.md` and `api/README.md` for details.
 ## Deploy (Vercel)
 
 One Vercel project runs both parts through `vercel.json` (Vercel Services, beta): `/api/*` goes to the Hono API, everything else to the Next.js site, on one address. Env vars on the project: `BETTER_AUTH_SECRET`, `DATABASE_URL` (Neon), `GOOGLE_GENERATIVE_AI_API_KEY` (free Gemini key from aistudio.google.com; the app then uses Gemini), optional `GOOGLE_MODEL`, `ENABLE_EXPERIMENTAL_COREPACK=1`. The site URL is picked up automatically. Each build pushes the database schema.
+
+
+
