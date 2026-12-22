@@ -64,6 +64,17 @@ pipeline {
                 sh 'npx -y vercel@69.7.0 deploy --prod --yes'
             }
         }
+
+        //smoke test stage to verify that the deployed app is working
+        stage('Smoke Test') {
+            when {
+                expression { env.GIT_BRANCH == 'origin/main' }
+            }
+            steps {
+                sh 'curl -fsS --retry 5 --retry-delay 5 https://YOUR-LEAP-URL/health'
+                sh 'curl -fsS --retry 5 --retry-delay 5 https://YOUR-LEAP-URL/health/db'
+            }
+        }
     }
 
     post {
