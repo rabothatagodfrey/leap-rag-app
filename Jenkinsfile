@@ -49,11 +49,26 @@ pipeline {
                 }
             }
         }
+
+        // Only runs if every stage above passed, and only for main
+        stage('Deploy') {
+            when {
+                expression { env.GIT_BRANCH == 'origin/main' }
+            }
+            environment {
+                VERCEL_TOKEN = credentials('vercel-token')
+                VERCEL_ORG_ID = credentials('vercel-org-id')
+                VERCEL_PROJECT_ID = credentials('vercel-project-id')
+            }
+            steps {
+                sh 'npx -y vercel@69.7.0 deploy --prod --yes'
+            }
+        }
     }
 
     post {
         success {
-            echo 'Leap passed: it installs, checks and builds.'
+            echo 'Leap passed every stage.'
         }
         failure {
             echo 'Leap failed: open the red stage and read its log.'
