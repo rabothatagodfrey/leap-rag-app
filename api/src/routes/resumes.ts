@@ -27,6 +27,17 @@ resumeRoutes.get("/", async (c) => {
   return c.json({ resumes: rows });
 });
 
+/** A tidy display name for an uploaded file: no folders, no hidden characters, at most 120 characters. */
+export function cleanFileName(raw: string) {
+  const base = raw.split(/[\\/]/).pop() ?? "";
+  const clean = base.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+  if (!clean) return "Resume";
+  if (clean.length <= 120) return clean;
+  const dot = clean.lastIndexOf(".");
+  const ext = dot > 0 && clean.length - dot <= 6 ? clean.slice(dot) : "";
+  return clean.slice(0, 120 - ext.length - 1).trimEnd() + "…" + ext;
+}
+
 // Upload a resume (multipart form, field "file")
 resumeRoutes.post(
   "/",
@@ -53,7 +64,7 @@ resumeRoutes.post(
     const existing = await db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, c.var.userId)).limit(1);
     const [row] = await db
       .insert(resumes)
-      .values({ userId: c.var.userId, name: file.name, text, isDefault: existing.length === 0 })
+      .values({ userId: c.var.userId, name: cleanFileName(file.name), text, isDefault: existing.length === 0 })
       .returning(summary);
     return c.json({ resume: { ...row, characters: text.length } }, 201);
   },
