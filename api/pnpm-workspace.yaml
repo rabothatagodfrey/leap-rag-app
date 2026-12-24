@@ -1,2 +1,7 @@
 allowBuilds:
   esbuild: true
+
+# Security: linkedom pulls in htmlparser2 10, which uses domutils 3 (6 known issues with deeply nested HTML).
+# htmlparser2 12 uses the fixed domutils 4. Remove this once linkedom depends on it itself.
+overrides:
+  "linkedom>htmlparser2": "^12.0.0"
