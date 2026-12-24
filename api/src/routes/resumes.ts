@@ -1,10 +1,11 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
 import { limits, rateLimit } from "../lib/rate-limit.js";
-import { extractResumeText, ResumeError } from "../lib/extract-resume.js";
+import { extractResumeText, MAX_RESUME_BYTES, ResumeError } from "../lib/extract-resume.js";
 
 export const resumeRoutes = new Hono<AuthedEnv>();
 resumeRoutes.use(requireUser);
@@ -27,27 +28,36 @@ resumeRoutes.get("/", async (c) => {
 });
 
 // Upload a resume (multipart form, field "file")
-resumeRoutes.post("/", rateLimit(limits.upload, "uploaded"), async (c) => {
-  const body = await c.req.parseBody();
-  const file = body.file;
-  if (!(file instanceof File)) return c.json({ error: "Choose a resume file to upload." }, 400);
+resumeRoutes.post(
+  "/",
+  rateLimit(limits.upload, "uploaded"),
+  // Refuse oversized uploads before reading them (1 MB file plus room for the form wrapper)
+  bodyLimit({
+    maxSize: MAX_RESUME_BYTES + 64 * 1024,
+    onError: (c) => c.json({ error: "That file is too big. Resumes must be 1 MB or smaller." }, 413),
+  }),
+  async (c) => {
+    const body = await c.req.parseBody();
+    const file = body.file;
+    if (!(file instanceof File)) return c.json({ error: "Choose a resume file to upload." }, 400);
 
-  let text: string;
-  try {
-    text = await extractResumeText(file);
-  } catch (err) {
-    if (err instanceof ResumeError) return c.json({ error: err.message }, 400);
-    console.error("resume parse failed", err);
-    return c.json({ error: "We couldn't read that file. Try saving it again as a PDF." }, 400);
-  }
+    let text: string;
+    try {
+      text = await extractResumeText(file);
+    } catch (err) {
+      if (err instanceof ResumeError) return c.json({ error: err.message }, 400);
+      console.error("resume parse failed", err);
+      return c.json({ error: "We couldn't read that file. Try saving it again as a PDF." }, 400);
+    }
 
-  const existing = await db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, c.var.userId)).limit(1);
-  const [row] = await db
-    .insert(resumes)
-    .values({ userId: c.var.userId, name: file.name, text, isDefault: existing.length === 0 })
-    .returning(summary);
-  return c.json({ resume: { ...row, characters: text.length } }, 201);
-});
+    const existing = await db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, c.var.userId)).limit(1);
+    const [row] = await db
+      .insert(resumes)
+      .values({ userId: c.var.userId, name: file.name, text, isDefault: existing.length === 0 })
+      .returning(summary);
+    return c.json({ resume: { ...row, characters: text.length } }, 201);
+  },
+);
 
 // Make one resume the default
 resumeRoutes.patch("/:id/default", async (c) => {
