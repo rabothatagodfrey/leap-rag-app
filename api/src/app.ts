@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { HTTPException } from "hono/http-exception";
-import { env } from "./env.js";
+import { env, trustedOrigins } from "./env.js";
 import { auth, authProviders } from "./lib/auth.js";
 import { health } from "./routes/health.js";
 import { me } from "./routes/me.js";
@@ -35,6 +35,19 @@ app.use(
     allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }),
 );
+
+// Changes (anything but GET) must come from Leap's own pages. Better Auth checks its own
+// routes the same way; this covers Leap's routes, so another website can't act for a
+// logged-in visitor. Requests with no browser origin at all (scripts, health checks) carry
+// no visitor's cookie, so they're let through.
+app.use("/api/*", async (c, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(c.req.method) || c.req.path.startsWith("/api/auth/")) return next();
+  const origin = c.req.header("origin");
+  const site = c.req.header("sec-fetch-site");
+  const foreign = origin ? !trustedOrigins.includes(origin) : site === "cross-site";
+  if (foreign) return c.json({ error: "This request came from another website, so it was blocked." }, 403);
+  return next();
+});
 
 // Better Auth: sign up, sign in, sign out, sessions, Google OAuth
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
