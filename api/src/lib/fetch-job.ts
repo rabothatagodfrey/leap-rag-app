@@ -1,5 +1,7 @@
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
 import { parseHTML } from "linkedom";
 import { Readability } from "@mozilla/readability";
 
@@ -8,19 +10,87 @@ export class JobFetchError extends Error {}
 const MAX_HTML = 3_000_000;
 const MAX_TEXT = 15_000;
 
-function isPrivateAddress(ip: string) {
-  if (ip.includes(":")) {
-    const v = ip.toLowerCase();
-    return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:127.") || v === "::";
+// Every address range that isn't the public internet: loopback, private networks, link-local
+// (incl. cloud metadata at 169.254.169.254), carrier-grade NAT, test/benchmark ranges, multicast, reserved.
+const blocked = new BlockList();
+for (const [net, bits] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15],
+  ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
+] as const) blocked.addSubnet(net, bits, "ipv4");
+for (const [net, bits] of [
+  ["::", 128], ["::1", 128], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64], ["2001:db8::", 32],
+  ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
+] as const) blocked.addSubnet(net, bits, "ipv6");
+
+/** True for any address that isn't safe to fetch from the server. */
+export function isPrivateAddress(ip: string) {
+  const family = isIP(ip);
+  if (family === 4) return blocked.check(ip, "ipv4");
+  if (family !== 6) return true; // not an IP at all: refuse
+  const v = ip.toLowerCase();
+  // IPv4 hidden inside IPv6 (::ffff:1.2.3.4, ::ffff:102:304, ::1.2.3.4): check the IPv4 part
+  const mapped = v.match(/^(?:::ffff:(?:0:)?|::)(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPrivateAddress(mapped[1]);
+  const hex = v.match(/^::ffff:(?:0:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hex) {
+    const n = (parseInt(hex[1], 16) << 16) | parseInt(hex[2], 16);
+    return isPrivateAddress([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join("."));
   }
-  const [a, b] = ip.split(".").map(Number);
-  return (
-    a === 10 || a === 127 || a === 0 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127)
-  );
+  return blocked.check(v, "ipv6");
+}
+
+/**
+ * The address check happens inside the connection itself: whatever address the request
+ * actually connects to is the one that was checked. That stops "DNS rebinding", where a
+ * site answers a public address to a first lookup and a private one to the next.
+ */
+const safeAgent = new Agent({
+  connect: {
+    lookup(hostname, options, callback) {
+      dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
+        if (err) return callback(err, "", 4);
+        const list = addresses as LookupAddress[];
+        const bad = list.find((a) => isPrivateAddress(a.address));
+        if (!list.length || bad) {
+          return callback(Object.assign(new Error("Blocked private address"), { code: "EPRIVATE" }), "", 4);
+        }
+        if ((options as { all?: boolean }).all) return (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
+        callback(null, list[0].address, list[0].family);
+      });
+    },
+  },
+  headersTimeout: 12_000,
+  bodyTimeout: 12_000,
+});
+
+/** fetch() that can only reach public addresses. */
+export function safeFetch(url: URL, init: Parameters<typeof undiciFetch>[1] = {}) {
+  return undiciFetch(url, { ...init, dispatcher: safeAgent });
+}
+
+/** Reads a response body as text, stopping at maxBytes instead of loading a huge page into memory. */
+export async function readCapped(body: ReadableStream<Uint8Array> | null, maxBytes: number) {
+  if (!body) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  await reader.cancel().catch(() => {});
+  const all = new Uint8Array(Math.min(size, maxBytes));
+  let at = 0;
+  for (const c of chunks) {
+    const part = c.subarray(0, Math.min(c.byteLength, all.length - at));
+    all.set(part, at);
+    at += part.byteLength;
+    if (at >= all.length) break;
+  }
+  return new TextDecoder().decode(all);
 }
 
 /** Only public http(s) pages: never the server itself or a private network. */
@@ -32,10 +102,15 @@ async function assertPublicUrl(raw: string): Promise<URL> {
     throw new JobFetchError("That doesn't look like a link. Copy the full address, starting with https://");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new JobFetchError("Only http and https links work.");
+  if (url.username || url.password) throw new JobFetchError("Links with a username or password in them don't work here.");
+  if (url.port && !["80", "443", "8080", "8443"].includes(url.port)) {
+    throw new JobFetchError("That link uses an unusual port. Use the job's normal web address.");
+  }
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+  if (host === "localhost" || /\.(local|internal|localhost|lan|home|corp)$/.test(host)) {
     throw new JobFetchError("That link points to a private address.");
   }
+  // A quick early check for a friendly message; the real guard is in the connection (safeAgent)
   const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
   if (!addresses.length) throw new JobFetchError("We couldn't find that website. Check the link.");
   if (addresses.some((a) => isPrivateAddress(a.address))) throw new JobFetchError("That link points to a private address.");
@@ -100,9 +175,11 @@ export function workdayJsonUrl(url: URL) {
 async function fetchWorkday(url: URL) {
   const api = workdayJsonUrl(url);
   if (!api) return null;
-  const res = await fetch(api, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  const res = await safeFetch(api, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   if (!res?.ok) return null;
-  const data = (await res.json().catch(() => null)) as {
+  const data = (await readCapped(res.body as ReadableStream<Uint8Array> | null, MAX_HTML)
+    .then((t) => JSON.parse(t))
+    .catch(() => null)) as {
     jobPostingInfo?: { title?: string; jobDescription?: string; location?: string };
     hiringOrganization?: { name?: string };
   } | null;
@@ -126,9 +203,9 @@ export async function fetchJobPost(raw: string) {
   if (workday && workday.text.length >= 200) return workday;
 
   // Follow redirects ourselves so every hop is checked
-  let res: Response | undefined;
+  let res: Awaited<ReturnType<typeof safeFetch>> | undefined;
   for (let hop = 0; hop < 5; hop++) {
-    res = await fetch(url, {
+    res = await safeFetch(url, {
       redirect: "manual",
       signal: AbortSignal.timeout(12_000),
       headers: {
@@ -136,7 +213,8 @@ export async function fetchJobPost(raw: string) {
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "en-ZA,en;q=0.9",
       },
-    }).catch((err: Error) => {
+    }).catch((err: Error & { cause?: { code?: string } }) => {
+      if (err.cause?.code === "EPRIVATE") throw new JobFetchError("That link points to a private address.");
       throw new JobFetchError(
         err.name === "TimeoutError" ? "That site took too long to answer." : "We couldn't reach that site.",
       );
@@ -156,7 +234,9 @@ export async function fetchJobPost(raw: string) {
   const type = res.headers.get("content-type") ?? "";
   if (!type.includes("html") && !type.includes("text")) throw new JobFetchError("That link isn't a web page.");
 
-  const html = (await res.text()).slice(0, MAX_HTML);
+  const length = Number(res.headers.get("content-length") ?? 0);
+  if (length > 20 * MAX_HTML) throw new JobFetchError("That page is far too big to be a job post.");
+  const html = await readCapped(res.body as ReadableStream<Uint8Array> | null, MAX_HTML);
   const { document } = parseHTML(html);
   const pageTitle = document.querySelector("title")?.textContent?.trim() ?? "";
 
