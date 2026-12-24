@@ -51,6 +51,27 @@ export const auth = betterAuth({
       }
     }),
   },
+  // Limits per network address, counted in the database so they hold across Vercel's servers
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-in/social": { window: 60, max: 10 },
+      "/sign-up/email": { window: 600, max: 5 },
+      "/change-password": { window: 600, max: 5 },
+      "/update-user": { window: 60, max: 10 },
+      "/delete-user": { window: 600, max: 5 },
+    },
+  },
+  advanced: {
+    ipAddress: {
+      // Vercel sets x-vercel-forwarded-for itself, so it can't be faked by the visitor
+      ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"],
+    },
+  },
   socialProviders: googleEnabled
     ? {
         google: {

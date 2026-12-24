@@ -112,6 +112,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [formError, setFormError] = useState<FormError | null>(null);
   const [loading, setLoading] = useState<"email" | "google" | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [cooldown, setCooldown] = useState(0); // seconds until they can try again after too many attempts
 
   useEffect(() => {
     fetch("/api/auth-providers")
@@ -119,6 +120,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
       .then((p) => setGoogleEnabled(Boolean(p?.google)))
       .catch(() => setGoogleEnabled(false));
   }, []);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   function check(field: Field, value: string): string | undefined {
     if (field === "name") return nameError(value) ?? undefined;
@@ -162,11 +169,26 @@ export function AuthForm({ mode }: { mode: Mode }) {
     }
 
     setLoading("email");
+    let retryAfter = 0;
+    const fetchOptions = {
+      onError: (ctx: { response: Response }) => {
+        retryAfter = Number(ctx.response.headers.get("X-Retry-After")) || 0;
+      },
+    };
     const { error } =
       mode === "sign-up"
-        ? await signUp.email({ name: name.trim().replace(/\s+/g, " "), email: email.trim(), password })
-        : await signIn.email({ email: email.trim(), password });
+        ? await signUp.email({ name: name.trim().replace(/\s+/g, " "), email: email.trim(), password }, fetchOptions)
+        : await signIn.email({ email: email.trim(), password }, fetchOptions);
     setLoading(null);
+    if (error?.status === 429) {
+      const wait = Math.max(1, retryAfter || 60);
+      setCooldown(wait);
+      setFormError({
+        title: "Too many attempts",
+        message: `To keep accounts safe, wait ${wait < 90 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`} before trying again.`,
+      });
+      return;
+    }
     if (error) {
       const r = serverError(error.code, error.message);
       if (r.field) {
@@ -310,11 +332,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         <button
           type="submit"
-          disabled={loading !== null}
+          disabled={loading !== null || cooldown > 0}
           className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-[17px] font-bold text-primary-foreground shadow-[0_12px_30px_-12px_var(--primary)] transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 disabled:hover:scale-100"
         >
           {loading === "email" && <LoaderCircle className="size-4 animate-spin" />}
-          {t.submit}
+          {cooldown > 0 ? `Try again in ${cooldown}s` : t.submit}
         </button>
       </form>
 

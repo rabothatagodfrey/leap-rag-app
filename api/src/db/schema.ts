@@ -66,3 +66,10 @@ export const gaps = pgTable(
   },
   (t) => [index("gaps_user_idx").on(t.userId)],
 );
+
+/** Counters for the app's own rate limits (uploads, job checks). One row per user + action. */
+export const appRateLimits = pgTable("app_rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+});

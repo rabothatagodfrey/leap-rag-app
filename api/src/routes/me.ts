@@ -4,6 +4,7 @@ import { auth } from "../lib/auth.js";
 import { db } from "../db/index.js";
 import { analyses, resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
+import { limits, rateLimit } from "../lib/rate-limit.js";
 
 export const me = new Hono<AuthedEnv>();
 
@@ -15,7 +16,7 @@ me.get("/", async (c) => {
 });
 
 // Deletes every resume and check (and their gaps); the account stays
-me.delete("/data", requireUser, async (c) => {
+me.delete("/data", requireUser, rateLimit(limits.deleteData, "deleted data"), async (c) => {
   await db.delete(analyses).where(eq(analyses.userId, c.var.userId));
   await db.delete(resumes).where(eq(resumes.userId, c.var.userId));
   return c.json({ ok: true });

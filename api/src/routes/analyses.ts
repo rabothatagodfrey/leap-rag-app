@@ -4,6 +4,7 @@ import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { analyses, gaps, resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
+import { limits, rateLimit } from "../lib/rate-limit.js";
 import { fetchJobPost, JobFetchError } from "../lib/fetch-job.js";
 import { waitUntil } from "@vercel/functions";
 import { runAnalysis } from "../lib/analysis.js";
@@ -47,7 +48,7 @@ const createBody = z.object({
 });
 
 // Start a new check
-analysisRoutes.post("/", async (c) => {
+analysisRoutes.post("/", rateLimit(limits.check, "checked jobs"), async (c) => {
   const parsed = createBody.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: "Something about that request was off. Try again." }, 400);
   const { resumeId, jobUrl, jobText } = parsed.data;
@@ -127,7 +128,7 @@ analysisRoutes.get("/:id", async (c) => {
 });
 
 // Run a check again (same job, same or another resume)
-analysisRoutes.post("/:id/retry", async (c) => {
+analysisRoutes.post("/:id/retry", rateLimit(limits.check, "checked jobs"), async (c) => {
   const id = c.req.param("id");
   const body = z.object({ resumeId: z.string().uuid().optional() }).safeParse(await c.req.json().catch(() => ({})));
   const [row] = await db

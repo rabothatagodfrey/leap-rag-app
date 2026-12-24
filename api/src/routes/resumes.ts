@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
+import { limits, rateLimit } from "../lib/rate-limit.js";
 import { extractResumeText, ResumeError } from "../lib/extract-resume.js";
 
 export const resumeRoutes = new Hono<AuthedEnv>();
@@ -26,7 +27,7 @@ resumeRoutes.get("/", async (c) => {
 });
 
 // Upload a resume (multipart form, field "file")
-resumeRoutes.post("/", async (c) => {
+resumeRoutes.post("/", rateLimit(limits.upload, "uploaded"), async (c) => {
   const body = await c.req.parseBody();
   const file = body.file;
   if (!(file instanceof File)) return c.json({ error: "Choose a resume file to upload." }, 400);

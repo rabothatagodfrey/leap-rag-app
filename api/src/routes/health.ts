@@ -20,6 +20,13 @@ health.get("/db", async (c) => {
 });
 
 // Checks the model (LM Studio or Gateway) and reports latency
+// Can the rate limiter tell visitors apart? Says only whether an address was found, never the address.
+health.get("/ip", (c) => {
+  const h = c.req.raw.headers;
+  const header = ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"].find((k) => h.get(k));
+  return c.json({ status: header ? "ok" : "missing", header: header ?? null });
+});
+
 health.get("/ai", async (c) => {
   const started = Date.now();
   try {
