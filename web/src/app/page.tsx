@@ -6,10 +6,12 @@ import { Details } from "@/components/landing/details";
 import { Faq } from "@/components/landing/faq";
 import { Cta } from "@/components/landing/cta";
 import { Footer } from "@/components/landing/footer";
+import { AccountDeletedNotice } from "@/components/landing/account-deleted-notice";
 
 export default function Home() {
   return (
     <>
+      <AccountDeletedNotice />
       <Nav />
       <main className="flex-1">
         <Hero />

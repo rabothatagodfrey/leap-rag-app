@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { like } from "drizzle-orm";
 import { db } from "../db/index.js";
 import * as schema from "../db/schema.js";
 import { env, trustedOrigins } from "../env.js";
@@ -20,6 +21,16 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: MAX_PASSWORD_LENGTH,
     autoSignIn: true,
+  },
+  user: {
+    deleteUser: {
+      // Account deletion asks for the password. Resumes, checks and gaps go with the account
+      // (their tables cascade); this clears the user's rate-limit counters too.
+      enabled: true,
+      afterDelete: async (deleted) => {
+        await db.delete(schema.appRateLimits).where(like(schema.appRateLimits.key, `%:${deleted.id}`));
+      },
+    },
   },
   hooks: {
     // Checked on the server too, so nobody can skip the website's checks
