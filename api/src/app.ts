@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { HTTPException } from "hono/http-exception";
 import { env } from "./env.js";
 import { auth, authProviders } from "./lib/auth.js";
 import { health } from "./routes/health.js";
@@ -37,5 +38,17 @@ app.route("/api/analyses", analysisRoutes);
 app.route("/api/gaps", gapRoutes);
 app.route("/api/dashboard", dashboardRoutes);
 app.route("/health", health);
+
+app.notFound((c) => c.json({ error: "Not found." }, 404));
+
+// One place for unexpected errors: no internal details go to the visitor, the full error goes to the log
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  // Postgres "invalid input syntax" (e.g. a malformed id in the address): treat as not found
+  const code = (err as { code?: string; cause?: { code?: string } }).cause?.code ?? (err as { code?: string }).code;
+  if (code === "22P02") return c.json({ error: "Not found." }, 404);
+  console.error(`[api] ${c.req.method} ${c.req.path} failed:`, err);
+  return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);
+});
 
 export default app;
