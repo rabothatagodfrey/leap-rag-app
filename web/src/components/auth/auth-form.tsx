@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { AlertCircle, LoaderCircle } from "lucide-react";
 import { authClient, signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { emailError, nameError } from "@/lib/validation";
 import { PasswordChecklist, isStrongPassword } from "./password-checklist";
 import { CheckEmail } from "./check-email";
+import { PasswordField, inputClass, invalidInputClass } from "@/components/ui/field";
 
 type Mode = "sign-in" | "sign-up";
 type Field = "name" | "email" | "password";
@@ -85,9 +86,6 @@ function serverError(code?: string, message?: string): { field?: Field; text?: s
   }
 }
 
-const inputClass =
-  "w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[16px] outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/15";
-const invalidClass = "border-coral focus:border-coral focus:ring-coral/15";
 
 function FieldMessage({ id, text }: { id: string; text?: string }) {
   return (
@@ -116,7 +114,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<FormError | null>(null);
   const [loading, setLoading] = useState<"email" | "google" | null>(null);
@@ -289,7 +286,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             <span className="mb-1.5 block text-sm font-semibold">Your name</span>
             <input
               id="field-name"
-              className={cn(inputClass, fieldErrors.name && invalidClass)}
+              className={cn(inputClass, fieldErrors.name && invalidInputClass)}
               value={name}
               onChange={(e) => change("name", e.target.value)}
               onBlur={(e) => blur("name", e.target.value)}
@@ -306,7 +303,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <span className="mb-1.5 block text-sm font-semibold">Email</span>
           <input
             id="field-email"
-            className={cn(inputClass, fieldErrors.email && invalidClass)}
+            className={cn(inputClass, fieldErrors.email && invalidInputClass)}
             type="email"
             inputMode="email"
             value={email}
@@ -322,29 +319,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </label>
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">Password</span>
-          <span className="relative block">
-            <input
-              id="field-password"
-              className={cn(inputClass, "pr-12", fieldErrors.password && invalidClass)}
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => change("password", e.target.value)}
-              onBlur={(e) => blur("password", e.target.value)}
-              autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-              placeholder={mode === "sign-up" ? "Choose a strong password" : "Your password"}
-              maxLength={128}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={describedBy("password", mode === "sign-up" ? "password-rules" : undefined)}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((s) => !s)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-cloud hover:text-foreground"
-            >
-              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </span>
+          <PasswordField
+            id="field-password"
+            value={password}
+            onChange={(v) => change("password", v)}
+            onBlur={(v) => blur("password", v)}
+            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+            placeholder={mode === "sign-up" ? "Choose a strong password" : "Your password"}
+            invalid={Boolean(fieldErrors.password)}
+            describedBy={describedBy("password", mode === "sign-up" ? "password-rules" : undefined)}
+          />
           <FieldMessage id="password-error" text={fieldErrors.password} />
           {mode === "sign-in" && emailEnabled && (
             <Link href="/forgot-password" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">

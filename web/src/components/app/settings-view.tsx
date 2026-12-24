@@ -3,17 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { authClient, useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { nameError } from "@/lib/validation";
 import { PasswordChecklist, isStrongPassword } from "@/components/auth/password-checklist";
+import { PasswordField, dangerInputClass, inputClass } from "@/components/ui/field";
 
-const inputClass =
-  "w-full rounded-2xl border border-input bg-white px-4 py-3 text-[16px] outline-none transition-shadow focus:border-primary focus:ring-4 focus:ring-primary/15";
-const dangerInput =
-  "w-full rounded-2xl border border-input bg-white px-4 py-3 text-[16px] outline-none focus:border-coral focus:ring-4 focus:ring-coral/15";
 const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground transition-opacity disabled:opacity-40";
 const dangerButton =
@@ -61,39 +58,27 @@ function PasswordInput({
   onChange,
   autoComplete,
   label,
-  className,
+  danger,
   describedBy,
 }: {
   value: string;
   onChange: (v: string) => void;
-  autoComplete: string;
+  autoComplete: "current-password" | "new-password";
   label: string;
-  className?: string;
+  danger?: boolean;
   describedBy?: string;
 }) {
-  const [show, setShow] = useState(false);
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-      <span className="relative block">
-        <input
-          className={cn(className ?? inputClass, "pr-12")}
-          type={show ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          maxLength={128}
-          aria-describedby={describedBy}
-        />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-          className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-cloud hover:text-foreground"
-        >
-          {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
-      </span>
+      <PasswordField
+        value={value}
+        onChange={onChange}
+        autoComplete={autoComplete}
+        danger={danger}
+        describedBy={describedBy}
+        name={label.toLowerCase()}
+      />
     </label>
   );
 }
@@ -244,7 +229,7 @@ function DeleteDataSection() {
       </p>
       <label className="mt-5 block">
         <span className="text-sm font-semibold">Type DELETE to confirm</span>
-        <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className={cn(dangerInput, "mt-1.5")} />
+        <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className={cn(inputClass, dangerInputClass, "mt-1.5")} />
       </label>
       <button
         type="button"
@@ -293,7 +278,7 @@ function DeleteAccountSection() {
           <input
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
-            className={cn(dangerInput, "mt-1.5")}
+            className={cn(inputClass, dangerInputClass, "mt-1.5")}
             autoComplete="off"
           />
         </label>
@@ -305,7 +290,7 @@ function DeleteAccountSection() {
             setNote(null);
           }}
           autoComplete="current-password"
-          className={dangerInput}
+          danger
         />
         <button type="submit" disabled={confirmText !== "DELETE MY ACCOUNT" || !password || deleting} className={dangerButton}>
           {deleting && <LoaderCircle className="size-4 animate-spin" />}

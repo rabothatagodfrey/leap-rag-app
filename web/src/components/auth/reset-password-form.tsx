@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { PasswordChecklist, isStrongPassword } from "./password-checklist";
+import { PasswordField } from "@/components/ui/field";
 
 const card =
   "w-full max-w-[420px] rounded-[32px] border border-border bg-white p-7 shadow-[0_30px_80px_-30px_rgba(27,29,36,0.22)] sm:p-9";
@@ -31,7 +32,6 @@ export function ResetPasswordForm() {
   const params = useSearchParams();
   const token = params.get("token");
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
@@ -87,28 +87,16 @@ export function ResetPasswordForm() {
       <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">New password</span>
-          <span className="relative block">
-            <input
-              className="w-full rounded-2xl border border-input bg-white px-4 py-3.5 pr-12 text-[16px] outline-none transition-shadow focus:border-primary focus:ring-4 focus:ring-primary/15"
-              type={show ? "text" : "password"}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError(null);
-              }}
-              autoComplete="new-password"
-              maxLength={128}
-              aria-describedby="reset-password-rules"
-            />
-            <button
-              type="button"
-              onClick={() => setShow((s) => !s)}
-              aria-label={show ? "Hide password" : "Show password"}
-              className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-cloud hover:text-foreground"
-            >
-              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </span>
+          <PasswordField
+            value={password}
+            onChange={(v) => {
+              setPassword(v);
+              setError(null);
+            }}
+            autoComplete="new-password"
+            describedBy="reset-password-rules"
+            name="new password"
+          />
         </label>
         <PasswordChecklist id="reset-password-rules" password={password} />
         {error && (

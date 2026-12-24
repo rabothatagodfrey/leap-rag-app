@@ -6,9 +6,7 @@ import { AlertCircle, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { emailError } from "@/lib/validation";
 import { CheckEmail } from "./check-email";
-
-const inputClass =
-  "w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[16px] outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/15";
+import { inputClass } from "@/components/ui/field";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
