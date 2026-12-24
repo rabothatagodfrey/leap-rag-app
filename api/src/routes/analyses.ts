@@ -48,6 +48,23 @@ const createBody = z.object({
   jobText: z.string().max(30_000).optional(),
 });
 
+/** The user's check that is still running, if any. One at a time per person (also for Check again). */
+async function runningCheck(userId: string) {
+  await expireStaleChecks(userId);
+  const [row] = await db
+    .select({ id: analyses.id })
+    .from(analyses)
+    .where(
+      and(
+        eq(analyses.userId, userId),
+        inArray(analyses.status, ["pending", "matched"]),
+        gt(analyses.updatedAt, new Date(Date.now() - 6 * 60_000)),
+      ),
+    )
+    .limit(1);
+  return row?.id ?? null;
+}
+
 // Start a new check
 analysisRoutes.post("/", rateLimit(limits.check, "checked jobs"), async (c) => {
   const parsed = createBody.safeParse(await c.req.json().catch(() => ({})));
@@ -58,21 +75,9 @@ analysisRoutes.post("/", rateLimit(limits.check, "checked jobs"), async (c) => {
   const resume = await getResumeText(userId, resumeId);
   if (!resume) return c.json({ error: "Upload a resume first." }, 400);
 
-  await expireStaleChecks(userId);
-  // One check at a time per person: a local model can only do one well
-  const running = await db
-    .select({ id: analyses.id })
-    .from(analyses)
-    .where(
-      and(
-        eq(analyses.userId, userId),
-        inArray(analyses.status, ["pending", "matched"]),
-        gt(analyses.createdAt, new Date(Date.now() - 5 * 60_000)),
-      ),
-    )
-    .limit(1);
-  if (running.length) {
-    return c.json({ error: "A check is already running. Wait for it to finish first.", id: running[0].id }, 429);
+  const running = await runningCheck(userId);
+  if (running) {
+    return c.json({ error: "A check is already running. Wait for it to finish first.", id: running }, 429);
   }
 
   let text = jobText?.trim() ?? "";
@@ -143,6 +148,11 @@ analysisRoutes.post("/:id/retry", rateLimit(limits.check, "checked jobs"), async
     .from(analyses)
     .where(and(eq(analyses.id, id), eq(analyses.userId, c.var.userId)));
   if (!row) return c.json({ error: "Check not found." }, 404);
+  const running = await runningCheck(c.var.userId);
+  if (running === id) return c.json({ error: "This check is still running. Wait for it to finish first.", id }, 409);
+  if (running) {
+    return c.json({ error: "Another check is running. Wait for it to finish first.", id: running }, 429);
+  }
   const resume = await getResumeText(c.var.userId, body.success ? body.data.resumeId : undefined);
   if (!resume) return c.json({ error: "Upload a resume first." }, 400);
   const cap = await takeDailyCheck(env.DAILY_CHECK_CAP);
