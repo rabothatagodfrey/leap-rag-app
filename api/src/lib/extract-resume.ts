@@ -41,7 +41,9 @@ const SECTION_WORDS = [
   // Afrikaans
   "ervaring", "werkervaring", "opleiding", "kwalifikasie", "vaardighede", "verwysings", "profiel", "tale",
 ];
-const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+// Checked one word at a time (see hasEmail): run over a whole document, a pattern like this
+// slows down with the square of the text length and a crafted file could freeze the server.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const PHONE_RE = /(\+?27|0)[\s-]?\(?\d{2}\)?[\s-]?\d{3}[\s-]?\d{4}|\+\d[\d\s-]{8,14}\d/;
 const YEAR_RE = /\b(19[6-9]\d|20[0-4]\d)\b/g;
 const LINK_RE = /linkedin\.com|github\.com/i;
@@ -58,10 +60,20 @@ const JOB_AD_PHRASES = [
  * A light check that the text reads like a resume: at least two resume sections,
  * plus contact details or work/study dates. It never sends anything to the AI.
  */
-export function looksLikeResume(text: string) {
+const CHECK_CHARS = 30_000; // the same amount of the resume the AI reads
+
+function hasEmail(text: string) {
+  return text.split(/\s+/).some((word) => {
+    if (word.length < 6 || word.length > 254 || !word.includes("@")) return false;
+    return EMAIL_RE.test(word.replace(/^[(<"'[{]+|[)>"'\]},.;:!?]+$/g, ""));
+  });
+}
+
+export function looksLikeResume(fullText: string) {
+  const text = fullText.slice(0, CHECK_CHARS);
   const lower = text.toLowerCase();
   const sections = new Set(SECTION_WORDS.filter((w) => lower.includes(w)).map((w) => w.slice(0, 6)));
-  const contact = EMAIL_RE.test(text) || PHONE_RE.test(text) || LINK_RE.test(text);
+  const contact = hasEmail(text) || PHONE_RE.test(text) || LINK_RE.test(text);
   const years = new Set(text.match(YEAR_RE) ?? []).size;
   const jobAd = JOB_AD_PHRASES.filter((p) => lower.includes(p)).length;
   return {
