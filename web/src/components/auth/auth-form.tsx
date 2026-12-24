@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { PasswordChecklist, isStrongPassword } from "./password-checklist";
 
 type Mode = "sign-in" | "sign-up";
 
@@ -37,7 +38,10 @@ function friendlyError(code?: string, message?: string) {
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
       return "An account with this email already exists. Log in instead.";
     case "PASSWORD_TOO_SHORT":
-      return "Use a password with at least 8 characters.";
+    case "WEAK_PASSWORD":
+      return message ?? "Choose a stronger password. Tick every item in the list.";
+    case "PASSWORD_TOO_LONG":
+      return "That password is too long. Use 128 characters or fewer.";
     case "INVALID_EMAIL":
       return "Enter a valid email address.";
     default:
@@ -69,6 +73,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (mode === "sign-up" && !isStrongPassword(password)) {
+      setError("Your password isn't strong enough yet. Tick every item in the list below it.");
+      return;
+    }
     setLoading("email");
     const { error } =
       mode === "sign-up"
@@ -124,7 +132,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
             <input
               className={inputClass}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
               autoComplete="name"
               placeholder="Thandi Mokoena"
               required
@@ -137,7 +148,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
             className={inputClass}
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+                setEmail(e.target.value);
+                setError(null);
+              }}
             autoComplete="email"
             placeholder="you@example.com"
             required
@@ -150,10 +164,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
               className={cn(inputClass, "pr-12")}
               type={showPassword ? "text" : "password"}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
               autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-              placeholder={mode === "sign-up" ? "At least 8 characters" : "Your password"}
-              minLength={mode === "sign-up" ? 8 : undefined}
+              placeholder={mode === "sign-up" ? "Choose a strong password" : "Your password"}
+              aria-describedby={mode === "sign-up" ? "password-rules" : undefined}
+              maxLength={128}
               required
             />
             <button
@@ -166,6 +184,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </button>
           </span>
         </label>
+        {mode === "sign-up" && <PasswordChecklist id="password-rules" password={password} />}
 
         <AnimatePresence>
           {error && (
