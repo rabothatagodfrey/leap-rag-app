@@ -4,12 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { emailError, nameError } from "@/lib/validation";
 import { PasswordChecklist, isStrongPassword } from "./password-checklist";
 
 type Mode = "sign-in" | "sign-up";
+type Field = "name" | "email" | "password";
+type FieldErrors = Partial<Record<Field, string>>;
+type FormError = { title: string; message: string; link?: { href: string; label: string } };
+
+const focusField = (f: Field) => document.getElementById(`field-${f}`)?.focus();
 
 const copy = {
   "sign-in": {
@@ -30,27 +36,70 @@ const copy = {
   },
 } as const;
 
-function friendlyError(code?: string, message?: string) {
+/** Turns a server error into either a message under one field, or a panel above the button. */
+function serverError(code?: string, message?: string): { field?: Field; text?: string; panel?: FormError } {
   switch (code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "That email and password don't match. Check them and try again.";
+      return {
+        panel: {
+          title: "Couldn't log you in",
+          message: "That email and password don't match. Check for typos and try again.",
+          link: { href: "/sign-up", label: "No account yet? Create one" },
+        },
+      };
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "An account with this email already exists. Log in instead.";
+      return {
+        panel: {
+          title: "This email already has an account",
+          message: "Log in with it instead, or use a different email.",
+          link: { href: "/sign-in", label: "Go to log in" },
+        },
+      };
+    case "INVALID_NAME":
+      return { field: "name", text: message };
+    case "INVALID_EMAIL":
+    case "VALIDATION_ERROR":
+      return { field: "email", text: "That doesn't look like an email address. Check for typos, e.g. you@example.com." };
     case "PASSWORD_TOO_SHORT":
     case "WEAK_PASSWORD":
-      return message ?? "Choose a stronger password. Tick every item in the list.";
+      return { field: "password", text: message ?? "Choose a stronger password. Tick every item in the list." };
     case "PASSWORD_TOO_LONG":
-      return "That password is too long. Use 128 characters or fewer.";
-    case "INVALID_EMAIL":
-      return "Enter a valid email address.";
+      return { field: "password", text: "That password is too long. Use 128 characters or fewer." };
     default:
-      return message ?? "Something went wrong. Try again in a moment.";
+      return {
+        panel: {
+          title: "Something went wrong",
+          message: message ?? "We couldn't reach Leap. Check your connection and try again in a moment.",
+        },
+      };
   }
 }
 
 const inputClass =
   "w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[16px] outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/15";
+const invalidClass = "border-coral focus:border-coral focus:ring-coral/15";
+
+function FieldMessage({ id, text }: { id: string; text?: string }) {
+  return (
+    <AnimatePresence initial={false}>
+      {text && (
+        <motion.span
+          id={id}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          className="block overflow-hidden"
+        >
+          <span className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-[#c42d27]">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+            {text}
+          </span>
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const t = copy[mode];
@@ -59,7 +108,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<FormError | null>(null);
   const [loading, setLoading] = useState<"email" | "google" | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
@@ -70,21 +120,60 @@ export function AuthForm({ mode }: { mode: Mode }) {
       .catch(() => setGoogleEnabled(false));
   }, []);
 
+  function check(field: Field, value: string): string | undefined {
+    if (field === "name") return nameError(value) ?? undefined;
+    if (field === "email") return emailError(value) ?? undefined;
+    if (!value) return mode === "sign-up" ? "Choose a password." : "Enter your password.";
+    if (mode === "sign-up" && !isStrongPassword(value)) return "Your password isn't strong enough yet. Tick every item in the list.";
+    return undefined;
+  }
+
+  function change(field: Field, value: string) {
+    ({ name: setName, email: setEmail, password: setPassword })[field](value);
+    setFormError(null);
+    // Once a field has shown an error, re-check it as they type so the message goes away when it's fixed
+    if (fieldErrors[field]) setFieldErrors((e) => ({ ...e, [field]: check(field, value) }));
+  }
+
+  function blur(field: Field, value: string) {
+    // Don't nag about an empty field they just tabbed past; do flag something half-typed
+    if (!value) return;
+    if (field === "password" && mode === "sign-up") return; // the checklist already shows this
+    setFieldErrors((e) => ({ ...e, [field]: check(field, value) }));
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    if (mode === "sign-up" && !isStrongPassword(password)) {
-      setError("Your password isn't strong enough yet. Tick every item in the list below it.");
+    setFormError(null);
+    const fields: Field[] = mode === "sign-up" ? ["name", "email", "password"] : ["email", "password"];
+    const values = { name, email, password };
+    const errors: FieldErrors = {};
+    for (const f of fields) errors[f] = check(f, values[f]);
+    setFieldErrors(errors);
+    const firstBad = fields.find((f) => errors[f]);
+    if (firstBad) {
+      focusField(firstBad);
+      const count = fields.filter((f) => errors[f]).length;
+      setFormError({
+        title: count === 1 ? "One thing to fix" : `${count} things to fix`,
+        message: "Check the fields marked in red above.",
+      });
       return;
     }
+
     setLoading("email");
     const { error } =
       mode === "sign-up"
-        ? await signUp.email({ name: name.trim(), email: email.trim(), password })
+        ? await signUp.email({ name: name.trim().replace(/\s+/g, " "), email: email.trim(), password })
         : await signIn.email({ email: email.trim(), password });
     setLoading(null);
     if (error) {
-      setError(friendlyError(error.code, error.message));
+      const r = serverError(error.code, error.message);
+      if (r.field) {
+        setFieldErrors((fe) => ({ ...fe, [r.field!]: r.text }));
+        focusField(r.field);
+      }
+      if (r.panel) setFormError(r.panel);
       return;
     }
     router.push("/dashboard");
@@ -92,14 +181,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   async function onGoogle() {
-    setError(null);
+    setFormError(null);
     setLoading("google");
     const { error } = await signIn.social({ provider: "google", callbackURL: "/dashboard" });
     if (error) {
       setLoading(null);
-      setError(friendlyError(error.code, error.message));
+      setFormError(serverError(error.code, error.message).panel ?? null);
     }
   }
+
+  const describedBy = (field: Field, extra?: string) =>
+    [fieldErrors[field] ? `${field}-error` : null, extra].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="w-full max-w-[420px] rounded-[32px] border border-border bg-white p-7 shadow-[0_30px_80px_-30px_rgba(27,29,36,0.22)] sm:p-9">
@@ -125,54 +217,58 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </>
       )}
 
-      <form onSubmit={onSubmit} className={cn("space-y-4", !googleEnabled && "mt-7")}>
+      <form onSubmit={onSubmit} noValidate className={cn("space-y-4", !googleEnabled && "mt-7")}>
         {mode === "sign-up" && (
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Your name</span>
             <input
-              className={inputClass}
+              id="field-name"
+              className={cn(inputClass, fieldErrors.name && invalidClass)}
               value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError(null);
-              }}
+              onChange={(e) => change("name", e.target.value)}
+              onBlur={(e) => blur("name", e.target.value)}
               autoComplete="name"
               placeholder="Thandi Mokoena"
-              required
+              maxLength={60}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={describedBy("name")}
             />
+            <FieldMessage id="name-error" text={fieldErrors.name} />
           </label>
         )}
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">Email</span>
           <input
-            className={inputClass}
+            id="field-email"
+            className={cn(inputClass, fieldErrors.email && invalidClass)}
             type="email"
+            inputMode="email"
             value={email}
-            onChange={(e) => {
-                setEmail(e.target.value);
-                setError(null);
-              }}
+            onChange={(e) => change("email", e.target.value)}
+            onBlur={(e) => blur("email", e.target.value)}
             autoComplete="email"
             placeholder="you@example.com"
-            required
+            maxLength={254}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={describedBy("email")}
           />
+          <FieldMessage id="email-error" text={fieldErrors.email} />
         </label>
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">Password</span>
           <span className="relative block">
             <input
-              className={cn(inputClass, "pr-12")}
+              id="field-password"
+              className={cn(inputClass, "pr-12", fieldErrors.password && invalidClass)}
               type={showPassword ? "text" : "password"}
               value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError(null);
-              }}
+              onChange={(e) => change("password", e.target.value)}
+              onBlur={(e) => blur("password", e.target.value)}
               autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
               placeholder={mode === "sign-up" ? "Choose a strong password" : "Your password"}
-              aria-describedby={mode === "sign-up" ? "password-rules" : undefined}
               maxLength={128}
-              required
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={describedBy("password", mode === "sign-up" ? "password-rules" : undefined)}
             />
             <button
               type="button"
@@ -183,20 +279,32 @@ export function AuthForm({ mode }: { mode: Mode }) {
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </span>
+          <FieldMessage id="password-error" text={fieldErrors.password} />
         </label>
         {mode === "sign-up" && <PasswordChecklist id="password-rules" password={password} />}
 
         <AnimatePresence>
-          {error && (
-            <motion.p
+          {formError && (
+            <motion.div
               role="alert"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden rounded-2xl bg-coral/10 px-4 py-3 text-sm font-medium text-[#c42d27]"
+              className="overflow-hidden"
             >
-              {error}
-            </motion.p>
+              <div className="flex gap-3 rounded-2xl border border-coral/30 bg-coral/8 px-4 py-3.5">
+                <AlertCircle className="mt-0.5 size-5 shrink-0 text-[#c42d27]" />
+                <div className="min-w-0 text-sm">
+                  <p className="font-bold text-[#a3221d]">{formError.title}</p>
+                  <p className="mt-0.5 text-[#a3221d]/90">{formError.message}</p>
+                  {formError.link && (
+                    <Link href={formError.link.href} className="mt-1.5 inline-block font-semibold text-primary hover:underline">
+                      {formError.link.label}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </motion.div>
           )}
         </AnimatePresence>
 
