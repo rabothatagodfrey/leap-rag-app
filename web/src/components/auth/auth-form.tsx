@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { signIn, signUp } from "@/lib/auth-client";
+import { authClient, signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { emailError, nameError } from "@/lib/validation";
 import { PasswordChecklist, isStrongPassword } from "./password-checklist";
+import { CheckEmail } from "./check-email";
 
 type Mode = "sign-in" | "sign-up";
 type Field = "name" | "email" | "password";
@@ -54,6 +55,14 @@ function serverError(code?: string, message?: string): { field?: Field; text?: s
           title: "This email already has an account",
           message: "Log in with it instead, or use a different email.",
           link: { href: "/sign-in", label: "Go to log in" },
+        },
+      };
+    case "EMAIL_NOT_VERIFIED":
+      return {
+        panel: {
+          title: "Confirm your email first",
+          message:
+            "We've just sent you a new link. Open it to finish setting up your account, then you're in. Check your spam folder if you can't see it.",
         },
       };
     case "INVALID_NAME":
@@ -112,12 +121,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [formError, setFormError] = useState<FormError | null>(null);
   const [loading, setLoading] = useState<"email" | "google" | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [emailEnabled, setEmailEnabled] = useState(false); // password reset by email is set up
   const [cooldown, setCooldown] = useState(0); // seconds until they can try again after too many attempts
+  const [sentTo, setSentTo] = useState<string | null>(null); // sign-up done, waiting for them to confirm their email
 
   useEffect(() => {
     fetch("/api/auth-providers")
       .then((r) => (r.ok ? r.json() : null))
-      .then((p) => setGoogleEnabled(Boolean(p?.google)))
+      .then((p) => {
+        setGoogleEnabled(Boolean(p?.google));
+        setEmailEnabled(Boolean(p?.email));
+      })
       .catch(() => setGoogleEnabled(false));
   }, []);
 
@@ -175,10 +189,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
         retryAfter = Number(ctx.response.headers.get("X-Retry-After")) || 0;
       },
     };
-    const { error } =
+    const { data, error } =
       mode === "sign-up"
-        ? await signUp.email({ name: name.trim().replace(/\s+/g, " "), email: email.trim(), password }, fetchOptions)
-        : await signIn.email({ email: email.trim(), password }, fetchOptions);
+        ? await signUp.email(
+            { name: name.trim().replace(/\s+/g, " "), email: email.trim(), password, callbackURL: "/dashboard" },
+            fetchOptions,
+          )
+        : await signIn.email({ email: email.trim(), password, callbackURL: "/dashboard" }, fetchOptions);
     setLoading(null);
     if (error?.status === 429) {
       const wait = Math.max(1, retryAfter || 60);
@@ -199,10 +216,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
       return;
     }
     // Don't leave the details in memory: Next keeps visited pages alive in the background
+    const sentEmail = email.trim();
     setName("");
     setEmail("");
     setPassword("");
     setFieldErrors({});
+    // No session yet means the account waits for its email to be confirmed
+    if (mode === "sign-up" && data && !("token" in data && data.token)) {
+      setSentTo(sentEmail);
+      return;
+    }
     router.push("/dashboard");
     router.refresh();
   }
@@ -215,6 +238,22 @@ export function AuthForm({ mode }: { mode: Mode }) {
       setLoading(null);
       setFormError(serverError(error.code, error.message).panel ?? null);
     }
+  }
+
+  if (sentTo) {
+    return (
+      <CheckEmail
+        title="Check your email"
+        email={sentTo}
+        onResend={async () => {
+          const { error } = await authClient.sendVerificationEmail({ email: sentTo, callbackURL: "/dashboard" });
+          if (!error) return null;
+          return error.status === 429 ? "Too many emails sent. Wait a few minutes and try again." : "We couldn't send it. Try again in a moment.";
+        }}
+      >
+        We&apos;ve sent you a link to confirm your email. Open it to finish creating your account; it works for 24 hours.
+      </CheckEmail>
+    );
   }
 
   const describedBy = (field: Field, extra?: string) =>
@@ -307,6 +346,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </button>
           </span>
           <FieldMessage id="password-error" text={fieldErrors.password} />
+          {mode === "sign-in" && emailEnabled && (
+            <Link href="/forgot-password" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">
+              Forgot your password?
+            </Link>
+          )}
         </label>
         {mode === "sign-up" && <PasswordChecklist id="password-rules" password={password} />}
 

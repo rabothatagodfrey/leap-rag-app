@@ -30,6 +30,13 @@ const schema = z.object({
   GATEWAY_MODEL: z.string().default("alibaba/qwen3.7-flash"),
   // Google Gemini (free key from aistudio.google.com). If you hit the daily limit, try gemini-3.5-flash-lite.
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  // Email (verification and password reset). Works with Gmail: smtp.gmail.com, port 465,
+  // your Gmail address and an app password. Leave empty to turn email features off.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
   // Most job checks the whole app may start per day (each check uses 2 AI requests)
   DAILY_CHECK_CAP: z.coerce.number().int().positive().default(100),
   // Secret for running the live AI test at /health/ai?live=1 on Vercel (send as "Authorization: Bearer <token>")

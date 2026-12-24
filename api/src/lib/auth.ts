@@ -7,6 +7,7 @@ import * as schema from "../db/schema.js";
 import { env, trustedOrigins } from "../env.js";
 import { MAX_PASSWORD_LENGTH, missingPasswordRules } from "./password-rules.js";
 import { nameError } from "./validation.js";
+import { emailEnabled, sendAlreadyRegisteredEmail, sendResetPasswordEmail, sendVerificationEmail } from "./email.js";
 
 const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
@@ -20,7 +21,28 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     maxPasswordLength: MAX_PASSWORD_LENGTH,
-    autoSignIn: true,
+    // With email set up, new accounts must confirm their address before logging in. That also
+    // means sign-up answers the same way whether or not the email already has an account.
+    requireEmailVerification: emailEnabled,
+    autoSignIn: !emailEnabled,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendResetPasswordEmail(user.email, user.name, url);
+    },
+    onExistingUserSignUp: async ({ user }) => {
+      await sendAlreadyRegisteredEmail(user.email, user.name, `${env.WEB_URL}/sign-in`, `${env.WEB_URL}/forgot-password`);
+    },
+  },
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmail(user.email, user.name, url);
+    },
+    sendOnSignUp: true,
+    // Someone who hasn't confirmed yet gets a fresh link when they try to log in
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 24 * 60 * 60,
   },
   user: {
     deleteUser: {
@@ -75,6 +97,9 @@ export const auth = betterAuth({
       "/change-password": { window: 600, max: 5 },
       "/update-user": { window: 60, max: 10 },
       "/delete-user": { window: 600, max: 5 },
+      "/request-password-reset": { window: 600, max: 3 },
+      "/reset-password": { window: 600, max: 10 },
+      "/send-verification-email": { window: 600, max: 3 },
     },
   },
   advanced: {
@@ -93,6 +118,6 @@ export const auth = betterAuth({
     : {},
 });
 
-export const authProviders = { emailPassword: true, google: googleEnabled };
+export const authProviders = { emailPassword: true, google: googleEnabled, email: emailEnabled };
 
 export type Session = typeof auth.$Infer.Session;
