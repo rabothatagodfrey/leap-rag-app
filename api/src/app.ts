@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
 import { HTTPException } from "hono/http-exception";
 import { env } from "./env.js";
 import { auth, authProviders } from "./lib/auth.js";
@@ -15,6 +16,16 @@ import { dashboardRoutes } from "./routes/dashboard.js";
 const app = new Hono();
 
 app.use(logger());
+// Same protections on API responses (on Vercel, /api is served by this service directly)
+app.use(
+  secureHeaders({
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    xFrameOptions: "DENY",
+    referrerPolicy: "strict-origin-when-cross-origin",
+    strictTransportSecurity: "max-age=63072000; includeSubDomains",
+    crossOriginResourcePolicy: "same-origin",
+  }),
+);
 app.use(
   "/api/*",
   cors({
