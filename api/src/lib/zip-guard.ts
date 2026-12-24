@@ -6,7 +6,7 @@ import { inflateRawSync } from "node:zlib";
  * before the Word reader touches the file. It also checks real sizes, since the archive's own
  * table of contents can lie.
  */
-export const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
 const MAX_ENTRIES = 1000;
 
 export class ZipBombError extends Error {}

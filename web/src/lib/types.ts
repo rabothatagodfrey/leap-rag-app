@@ -1,7 +1,7 @@
 // Shapes returned by leap-api
 
 export type Verdict = "apply" | "apply_with_gaps" | "worth_a_try" | "not_yet";
-export type CheckStatus = "pending" | "matched" | "done" | "failed";
+type CheckStatus = "pending" | "matched" | "done" | "failed";
 export type GapStatus = "not_started" | "learning" | "done";
 export type ReqStatus = "match" | "partial" | "gap";
 
@@ -30,7 +30,7 @@ export type Requirement = {
 
 export type Proof = "proven" | "used" | "listed" | "missing";
 
-export type Experience = {
+type Experience = {
   level?: number;
   reason?: string;
   carriesOver: { fromWork: string; forJob: string }[];
@@ -39,7 +39,7 @@ export type Experience = {
   callbackChance?: number;
   chanceReason?: string;
 };
-export type Impact = { level: number; reason: string; examples: string[] };
+type Impact = { level: number; reason: string; examples: string[] };
 export type Breakdown = { skills: number; experience: number; impact: number };
 export type Match = {
   jobTitle: string;

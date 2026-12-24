@@ -47,7 +47,6 @@ function UserMenu({ name, email }: { name: string; email: string }) {
 
   async function logOut() {
     setLeaving(true);
-    sessionStorage.setItem("leap-logging-out", "1");
     await signOut();
     // A full page load, not a client-side move: it wipes every form, cached page and piece of
     // account data held in memory, so the log-in boxes start empty for the next person.
@@ -109,9 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isPending || session) return;
-    const leaving = sessionStorage.getItem("leap-logging-out");
-    sessionStorage.removeItem("leap-logging-out");
-    if (!leaving) router.replace("/sign-in");
+    router.replace("/sign-in");
   }, [isPending, session, router]);
 
   if (isPending || !session) {

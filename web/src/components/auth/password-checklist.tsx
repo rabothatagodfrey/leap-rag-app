@@ -28,7 +28,7 @@ export function PasswordChecklist({ password, id }: { password: string; id?: str
           {strong ? "Strong password" : "Make it strong"}
         </p>
         <div className="flex gap-1" aria-hidden>
-          {met.map((m, i) => (
+          {met.map((_, i) => (
             <span
               key={i}
               className={cn(

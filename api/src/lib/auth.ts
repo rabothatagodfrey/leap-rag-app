@@ -120,4 +120,3 @@ export const auth = betterAuth({
 
 export const authProviders = { emailPassword: true, google: googleEnabled, email: emailEnabled };
 
-export type Session = typeof auth.$Infer.Session;
