@@ -5,13 +5,13 @@ nodeVercelPipeline(
         [
             dir: 'api',
             install: 'npx -y pnpm@12.30.1 install --frozen-lockfile',
-            checks: ['npm run typecheck'],
+            checks: ['npm run lint', 'npm run typecheck', 'npm test'],
             build: 'npm run build'
         ],
         [
             dir: 'web',
             install: 'npx -y pnpm@12.30.1 install --frozen-lockfile',
-            checks: ['npm run lint'],
+            checks: ['npm run lint', 'npm test'],
             build: 'npm run build'
         ]
     ],

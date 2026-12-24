@@ -35,6 +35,14 @@ cd web && cp .env.example .env.local && pnpm install && pnpm dev
 
 See `web/README.md` and `api/README.md` for details.
 
+## Checks
+
+Run these in `api` and `web` before pushing (Jenkins runs the same):
+
+- `pnpm lint`: code style and common mistakes
+- `pnpm typecheck` (api): TypeScript
+- `pnpm test`: automated tests (no database, network or AI needed)
+
 ## Deploy (Vercel)
 
 One Vercel project runs both parts through `vercel.json` (Vercel Services, beta): `/api/*` goes to the Hono API, everything else to the Next.js site, on one address. Env vars on the project: `BETTER_AUTH_SECRET`, `DATABASE_URL` (Neon), `GOOGLE_GENERATIVE_AI_API_KEY` (free Gemini key from aistudio.google.com; the app then uses Gemini), optional `GOOGLE_MODEL`, `ENABLE_EXPERIMENTAL_COREPACK=1`. The site URL is picked up automatically. Each build pushes the database schema.
