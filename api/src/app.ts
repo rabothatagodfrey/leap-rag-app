@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { env, trustedOrigins } from "./env.js";
 import { auth, authProviders } from "./lib/auth.js";
@@ -34,6 +35,16 @@ app.use(
     allowHeaders: ["Content-Type", "Authorization"],
     allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }),
+);
+
+// Requests may be at most 256 KB (room for a 30,000-character job post in any language).
+// Resume uploads have their own 1 MB limit on that route.
+const smallBody = bodyLimit({
+  maxSize: 256 * 1024,
+  onError: (c) => c.json({ error: "That request is too big." }, 413),
+});
+app.use("/api/*", (c, next) =>
+  c.req.method === "POST" && c.req.path === "/api/resumes" ? next() : smallBody(c, next),
 );
 
 // Changes (anything but GET) must come from Leap's own pages. Better Auth checks its own
