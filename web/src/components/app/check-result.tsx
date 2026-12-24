@@ -745,7 +745,7 @@ export function CheckResult() {
           <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{check.jobTitle ?? "Checking the job…"}</h1>
           <p className="mt-1.5 text-muted-foreground">
             {[check.company, `checked ${timeAgo(check.createdAt)}`].filter(Boolean).join(", ")}
-            {check.jobUrl && (
+            {check.jobUrl && /^https?:\/\//i.test(check.jobUrl) && (
               <>
                 {" "}
                 <a href={check.jobUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">

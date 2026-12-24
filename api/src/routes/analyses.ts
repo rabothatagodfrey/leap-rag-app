@@ -48,6 +48,18 @@ const createBody = z.object({
   jobText: z.string().max(30_000).optional(),
 });
 
+/** A link kept with the check only if it's a plain http(s) web address (it's shown as a link later). */
+function webLink(raw?: string) {
+  const value = raw?.trim();
+  if (!value) return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The user's check that is still running, if any. One at a time per person (also for Check again). */
 async function runningCheck(userId: string) {
   await expireStaleChecks(userId);
@@ -94,6 +106,9 @@ analysisRoutes.post("/", rateLimit(limits.check, "checked jobs"), async (c) => {
       const message = err instanceof JobFetchError ? err.message : "We couldn't read that page.";
       return c.json({ error: message, canPaste: true }, 422);
     }
+  } else {
+    // Job text was pasted: keep the link only if it's a plain web address
+    url = webLink(url ?? undefined);
   }
 
   const cap = await takeDailyCheck(env.DAILY_CHECK_CAP);
