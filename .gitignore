@@ -31,3 +31,6 @@ Thumbs.db
 
 # temporary sync files
 *.bundle
+
+# Test reports written for Jenkins
+test-results/

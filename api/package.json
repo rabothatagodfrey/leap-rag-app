@@ -15,7 +15,8 @@
     "db:studio": "drizzle-kit studio",
     "vercel-build": "drizzle-kit push --force && tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.146",
