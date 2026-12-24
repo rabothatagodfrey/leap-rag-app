@@ -198,6 +198,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
       if (r.panel) setFormError(r.panel);
       return;
     }
+    // Don't leave the details in memory: Next keeps visited pages alive in the background
+    setName("");
+    setEmail("");
+    setPassword("");
+    setFieldErrors({});
     router.push("/dashboard");
     router.refresh();
   }

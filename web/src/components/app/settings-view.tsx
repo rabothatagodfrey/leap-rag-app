@@ -275,7 +275,8 @@ function DeleteAccountSection() {
       setDeleting(false);
       return setNote({ kind: "error", text: authErrorText(error, "We couldn't delete your account. Try again.") });
     }
-    // Full page load so nothing from the old session stays in memory
+    // Full page load on purpose, so nothing from the old session stays in memory
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/?account=deleted");
   }
 

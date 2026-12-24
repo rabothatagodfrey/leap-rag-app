@@ -28,7 +28,6 @@ function initials(name: string) {
 }
 
 function UserMenu({ name, email }: { name: string; email: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -50,7 +49,9 @@ function UserMenu({ name, email }: { name: string; email: string }) {
     setLeaving(true);
     sessionStorage.setItem("leap-logging-out", "1");
     await signOut();
-    router.replace("/");
+    // A full page load, not a client-side move: it wipes every form, cached page and piece of
+    // account data held in memory, so the log-in boxes start empty for the next person.
+    window.location.replace("/sign-in");
   }
 
   return (
