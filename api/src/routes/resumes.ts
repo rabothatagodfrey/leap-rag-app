@@ -30,6 +30,8 @@ resumeRoutes.get("/", async (c) => {
 /** A tidy display name for an uploaded file: no folders, no hidden characters, at most 120 characters. */
 export function cleanFileName(raw: string) {
   const base = raw.split(/[\\/]/).pop() ?? "";
+  // Control and direction characters are matched on purpose here, to remove them
+  // eslint-disable-next-line no-control-regex
   const clean = base.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
   if (!clean) return "Resume";
   if (clean.length <= 120) return clean;

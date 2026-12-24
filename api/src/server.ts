@@ -19,13 +19,13 @@ async function failInterruptedChecks() {
       })
       .where(inArray(analyses.status, ["pending", "matched"]))
       .returning({ id: analyses.id });
-    if (rows.length) console.log(`Marked ${rows.length} interrupted check(s) as failed.`);
+    if (rows.length) console.info(`Marked ${rows.length} interrupted check(s) as failed.`);
   } catch (err) {
     console.warn("Couldn't tidy interrupted checks (is the database up?)", (err as Error).message);
   }
 }
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`leap-api running on http://localhost:${info.port}`);
+  console.info(`leap-api running on http://localhost:${info.port}`);
   void failInterruptedChecks();
 });

@@ -24,10 +24,10 @@ try {
   await client.connect();
   const { rowCount } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);
   if (rowCount) {
-    console.log(`Database "${dbName}" already exists.`);
+    console.info(`Database "${dbName}" already exists.`);
   } else {
     await client.query(`CREATE DATABASE "${dbName}"`);
-    console.log(`Created database "${dbName}".`);
+    console.info(`Created database "${dbName}".`);
   }
 } catch (err) {
   console.error("Could not create the database:", (err as Error).message);

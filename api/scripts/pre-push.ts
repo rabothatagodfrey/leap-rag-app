@@ -25,7 +25,7 @@ try {
       process.exit(1);
     }
     await client.query("DROP TABLE IF EXISTS gaps, analyses, cvs CASCADE");
-    console.log("Removed the old empty scaffold tables (cvs, analyses, gaps).");
+    console.info("Removed the old empty scaffold tables (cvs, analyses, gaps).");
   }
 } finally {
   await client.end();
