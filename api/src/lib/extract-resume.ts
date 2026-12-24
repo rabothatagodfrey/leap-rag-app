@@ -1,5 +1,6 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import mammoth from "mammoth";
+import { assertSafeZip, ZipBombError } from "./zip-guard.js";
 
 export const MAX_RESUME_BYTES = 1024 * 1024; // 1 MB: a text resume is usually 50–300 KB
 const MAX_PDF_PAGES = 6;
@@ -118,6 +119,14 @@ export async function extractResumeText(file: File): Promise<string> {
       const { text: parts } = await extractText(pdf, { mergePages: true });
       text = Array.isArray(parts) ? parts.join("\n") : parts;
     } else if (kind === "docx") {
+      try {
+        assertSafeZip(buf);
+      } catch (err) {
+        if (err instanceof ZipBombError && err.message === "unpacks too large") {
+          throw new ResumeError("That Word file unpacks to far more than a resume should. Save it as a PDF and try again.");
+        }
+        throw new ResumeError("We couldn't open that Word file. It may be damaged; save it as a PDF and try again.");
+      }
       const { value } = await mammoth.extractRawText({ buffer: Buffer.from(buf) });
       text = value;
     } else {
