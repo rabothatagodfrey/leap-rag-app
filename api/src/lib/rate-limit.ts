@@ -56,3 +56,34 @@ export function rateLimit(rules: Rule[], what: string) {
     await next();
   });
 }
+
+/** Today's date in South Africa, plus seconds until midnight there (when the daily cap resets). */
+function saToday() {
+  const now = new Date();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(now); // YYYY-MM-DD
+  const midnight = new Date(`${day}T00:00:00+02:00`).getTime() + 86_400_000;
+  return { day, secondsLeft: Math.max(60, Math.ceil((midnight - now.getTime()) / 1000)) };
+}
+
+/**
+ * App-wide cap on job checks per day, across every user, so the free AI quota can't be used up
+ * by one person making many accounts. Counts only checks that actually start.
+ */
+export async function takeDailyCheck(cap: number) {
+  const { day, secondsLeft } = saToday();
+  const key = `global-checks:${day}`;
+  const res = await db.execute<{ count: number }>(sql`
+    insert into app_rate_limits (key, count, window_start) values (${key}, 1, now())
+    on conflict (key) do update set count = app_rate_limits.count + 1
+    returning count
+  `);
+  const count = res.rows[0].count;
+  if (count === 1) {
+    // First check of a new day: clear out old days' counters
+    await db.execute(sql`delete from app_rate_limits where key like 'global-checks:%' and key < ${key}`);
+  }
+  return { allowed: count <= cap, retryAfter: secondsLeft };
+}
+
+export const DAILY_CAP_MESSAGE =
+  "Leap has reached today's limit of free checks. Please try again tomorrow; your resume and past checks are safe.";

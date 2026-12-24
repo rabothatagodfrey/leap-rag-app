@@ -4,7 +4,8 @@ import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { analyses, gaps, resumes } from "../db/schema.js";
 import { requireUser, type AuthedEnv } from "../lib/session.js";
-import { limits, rateLimit } from "../lib/rate-limit.js";
+import { env } from "../env.js";
+import { DAILY_CAP_MESSAGE, limits, rateLimit, takeDailyCheck } from "../lib/rate-limit.js";
 import { fetchJobPost, JobFetchError } from "../lib/fetch-job.js";
 import { waitUntil } from "@vercel/functions";
 import { runAnalysis } from "../lib/analysis.js";
@@ -90,6 +91,12 @@ analysisRoutes.post("/", rateLimit(limits.check, "checked jobs"), async (c) => {
     }
   }
 
+  const cap = await takeDailyCheck(env.DAILY_CHECK_CAP);
+  if (!cap.allowed) {
+    c.header("Retry-After", String(cap.retryAfter));
+    return c.json({ error: DAILY_CAP_MESSAGE, retryAfter: cap.retryAfter, dailyCap: true }, 429);
+  }
+
   const [row] = await db
     .insert(analyses)
     .values({ userId, resumeId: resume.id, jobUrl: url, jobText: text, jobTitle: title })
@@ -138,6 +145,11 @@ analysisRoutes.post("/:id/retry", rateLimit(limits.check, "checked jobs"), async
   if (!row) return c.json({ error: "Check not found." }, 404);
   const resume = await getResumeText(c.var.userId, body.success ? body.data.resumeId : undefined);
   if (!resume) return c.json({ error: "Upload a resume first." }, 400);
+  const cap = await takeDailyCheck(env.DAILY_CHECK_CAP);
+  if (!cap.allowed) {
+    c.header("Retry-After", String(cap.retryAfter));
+    return c.json({ error: DAILY_CAP_MESSAGE, retryAfter: cap.retryAfter, dailyCap: true }, 429);
+  }
   await db.delete(gaps).where(eq(gaps.analysisId, id));
   await db
     .update(analyses)

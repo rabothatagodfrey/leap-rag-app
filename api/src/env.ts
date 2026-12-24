@@ -30,6 +30,8 @@ const schema = z.object({
   GATEWAY_MODEL: z.string().default("alibaba/qwen3.7-flash"),
   // Google Gemini (free key from aistudio.google.com). If you hit the daily limit, try gemini-3.5-flash-lite.
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  // Most job checks the whole app may start per day (each check uses 2 AI requests)
+  DAILY_CHECK_CAP: z.coerce.number().int().positive().default(100),
   // Secret for running the live AI test at /health/ai?live=1 on Vercel (send as "Authorization: Bearer <token>")
   HEALTH_TOKEN: z.string().min(24).optional(),
   GOOGLE_MODEL: z.string().default("gemini-3.8-flash"),
